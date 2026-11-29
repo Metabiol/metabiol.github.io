@@ -3,446 +3,638 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F6F8">
 <title>Biodigestor: monitoreo en tiempo real</title>
+<script>
+  /* Tema claro/oscuro: se aplica ANTES de pintar la página para que no parpadee.
+     Sin elección guardada, sigue al sistema. La elección del botón se guarda junto
+     con el tema que tenía el sistema; si el sistema cambia después, vuelve a seguirlo. */
+  (function () {
+    var sis = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+    var tema = sis;
+    try {
+      var g = JSON.parse(localStorage.getItem('biodigestor.tema') || 'null');
+      if (g && g.sistema === sis && (g.tema === 'claro' || g.tema === 'oscuro')) tema = g.tema;
+      else if (g) localStorage.removeItem('biodigestor.tema');
+    } catch (e) {}
+    document.documentElement.setAttribute('data-tema', tema);
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@75..125,300..700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /* ============================================================
-     Diseño: una hoja de pizarrón (gris frío) con tinta azul de
-     marcador. Los colores de estado son los únicos "vivos".
+     Diseño v23 "Misión": minimalista, tecnológico y futurista.
+     Oscuro (por defecto en sistemas oscuros) y claro con los mismos
+     componentes. Los colores de estado son los únicos "vivos".
      ============================================================ */
   :root {
-    --pizarron: #E4E9EC;
-    --tablero: #F7F9FA;
-    --marco: #C7D0D6;
-    --linea: #C5CED4;
-    --rejilla: #D6DDE2;
-    --tinta: #14213F;
-    --tinta-suave: #4A5673;
-    --marcador: #2447C4;
-    --gas: #0E8A6E;
+    /* ---- Modo claro ---- */
+    --pizarron: #F5F6F8;          /* fondo de la página */
+    --tablero: #FFFFFF;           /* fondo de recuadros */
+    --marco: #E1E4E9;             /* bordes y líneas finas */
+    --linea: #E1E4E9;
+    --rejilla: #D3D8DE;           /* bordes de controles */
+    --contorno: #B9C0C9;          /* botones con contorno */
+    --tinta: #12161C;
+    --tinta-suave: #5C6470;
+    --tenue: #6B7380;             /* etiquetas pequeñas */
+    --trazo: #8A93A0;             /* líneas del esquema */
+    --marcador: #0B7FC0;          /* acento */
+    --gas: #0B7FC0;
+    --liquido: #DCE8F7;
+    --campo: transparent;
 
-    --ok: #1F8A5B;        --ok-tx: #17643F;        --ok-bg: #9FD4B8;       --ok-suave: #E2F2E9;
-    --alerta: #E0A100;    --alerta-tx: #7A5200;    --alerta-bg: #F2D48A;   --alerta-suave: #FBF0D2;
-    --critico: #D0382A;   --critico-tx: #A82016;   --critico-bg: #F0B4AD;  --critico-suave: #FBE1DD;
-    --sindato: #7C8790;   --sindato-tx: #55606A;                           --sindato-suave: #EDF0F2;
-    --info: #2447C4;      --info-tx: #1B379A;
+    --ok: #157A4F;        --ok-tx: #157A4F;        --ok-bg: #3DBE84;       --ok-suave: #E8F6EE;
+    --alerta: #D9A21B;    --alerta-tx: #9A6400;    --alerta-bg: #F2C14E;   --alerta-suave: #FFF6DD;
+    --critico: #E0483C;   --critico-tx: #B42318;   --critico-bg: #EF8A80;  --critico-suave: #FFECE9;
+    --sindato: #9AA1AB;   --sindato-tx: #5C6470;                           --sindato-suave: #FFFFFF;
+    --info: #0B7FC0;      --info-tx: #0B6FA8;      --info-suave: #E6F2FA;
 
-    --fuente: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
-    --fuente-num: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+    --zona-ok: #DDF3E7; --zona-alerta: #FBEFCB; --zona-crit: #FCE3E0;
+    --rejilla-graf: #FFFFFF;
+    --brillo-ambar: rgba(217, 162, 27, .5);
+    --brillo-rojo: rgba(224, 72, 60, .55);
+    --hover: rgba(18, 22, 28, .04);
+    --sombra: rgba(18, 22, 28, .12);
+    --sombra-fuerte: rgba(18, 22, 28, .22);
+    --velo: rgba(18, 22, 28, .45);
+
+    --fuente: 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
+    --fuente-num: 'Saira', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+    --fuente-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --curva: cubic-bezier(.2, .7, .2, 1);
+    --margen: clamp(16px, 4vw, 48px);
+    color-scheme: light;
+  }
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --pizarron: #050607;
+    --tablero: #090B0E;
+    --marco: #1A1F26;
+    --linea: #1A1F26;
+    --rejilla: #2A313A;
+    --contorno: #3A424D;
+    --tinta: #F2F4F7;
+    --tinta-suave: #8A94A3;
+    --tenue: #7D8794;
+    --trazo: #6F7A88;
+    --marcador: #5CC8FF;
+    --gas: #5CC8FF;
+    --liquido: #0E2233;
+
+    --ok: #34D399;        --ok-tx: #34D399;        --ok-bg: #22865A;       --ok-suave: #06120D;
+    --alerta: #A77E1C;    --alerta-tx: #FBBF24;    --alerta-bg: #7A5C14;   --alerta-suave: #211906;
+    --critico: #C2413A;   --critico-tx: #FF8A80;   --critico-bg: #8A2E27;  --critico-suave: #2A0D0B;
+    --sindato: #3A424D;   --sindato-tx: #8A94A3;                           --sindato-suave: #090B0E;
+    --info: #5CC8FF;      --info-tx: #5CC8FF;      --info-suave: #0A1A24;
+
+    --zona-ok: #145236; --zona-alerta: #4A380E; --zona-crit: #3A1512;
+    --rejilla-graf: #050607;
+    --brillo-ambar: rgba(251, 191, 36, .42);
+    --brillo-rojo: rgba(255, 90, 78, .65);
+    --hover: rgba(242, 244, 247, .05);
+    --sombra: rgba(0, 0, 0, .5);
+    --sombra-fuerte: rgba(0, 0, 0, .7);
+    --velo: rgba(0, 0, 0, .7);
+  }
+
+  /* Al cambiar de tema con el botón, los colores se funden en lugar de saltar */
+  html.cambiando-tema, html.cambiando-tema *, html.cambiando-tema *::before, html.cambiando-tema *::after {
+    transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease, stroke .4s ease, box-shadow .4s ease !important;
   }
 
   /* Cada elemento con data-nivel toma su color de estado */
-  [data-nivel="ok"]      { --c: var(--ok);      --ctx: var(--ok-tx);      --cs: var(--ok-suave); }
-  [data-nivel="alerta"]  { --c: var(--alerta);  --ctx: var(--alerta-tx);  --cs: var(--alerta-suave); }
-  [data-nivel="critico"] { --c: var(--critico); --ctx: var(--critico-tx); --cs: var(--critico-suave); }
-  [data-nivel="sindato"] { --c: var(--sindato); --ctx: var(--sindato-tx); --cs: var(--sindato-suave); }
-  [data-nivel="info"]    { --c: var(--info);    --ctx: var(--info-tx);    --cs: #E3E9F8; }
+  [data-nivel="ok"]      { --c: var(--ok);      --ctx: var(--ok-tx);      --cs: var(--ok-suave);      --cb: var(--ok-bg); }
+  [data-nivel="alerta"]  { --c: var(--alerta);  --ctx: var(--alerta-tx);  --cs: var(--alerta-suave);  --cb: var(--alerta-bg); }
+  [data-nivel="critico"] { --c: var(--critico); --ctx: var(--critico-tx); --cs: var(--critico-suave); --cb: var(--critico-bg); }
+  [data-nivel="sindato"] { --c: var(--sindato); --ctx: var(--sindato-tx); --cs: var(--sindato-suave); --cb: var(--sindato); }
+  [data-nivel="info"]    { --c: var(--info);    --ctx: var(--info-tx);    --cs: var(--info-suave);    --cb: var(--info); }
 
   [hidden] { display: none !important; }
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--pizarron); color: var(--tinta); font: 400 17px/1.5 var(--fuente); }
+  body { margin: 0; background: var(--pizarron); color: var(--tinta); font: 400 16px/1.5 var(--fuente); }
   button, input, select { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--marcador); outline-offset: 2px; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--marcador); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mono { font-family: var(--fuente-mono); }
 
-  .pagina { max-width: 1240px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 72px; }
+  /* ---------- Respiración de las alertas: ámbar lenta, rojo rápida ---------- */
+  @keyframes resp-ambar { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 24px 2px var(--brillo-ambar); border-color: var(--alerta-tx); } }
+  @keyframes resp-rojo  { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 34px 5px var(--brillo-rojo); border-color: var(--critico-tx); } }
+  @keyframes resp-punto { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
-  h1 { margin: 0; font: 700 clamp(36px, 6vw, 54px)/1 var(--fuente-num); letter-spacing: .01em; color: var(--marcador); }
-  h2 { margin: 0 0 14px; font: 600 26px/1.1 var(--fuente-num); letter-spacing: .01em; }
-  .sub { margin: 6px 0 0; color: var(--tinta-suave); font-size: 18px; }
-  .nota { margin: 0 0 14px; color: var(--tinta-suave); font-size: 15px; }
+  /* ---------- Barra superior ---------- */
+  .barra-sup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; padding: 14px var(--margen); }
+  .marca { font: 600 14px var(--fuente-num); font-stretch: 125%; letter-spacing: .34em; text-decoration: none; color: var(--tinta); }
+  .menu { display: flex; flex-wrap: wrap; gap: 4px 30px; }
+  .menu a { padding: 10px 0; font: 500 12px var(--fuente-num); font-stretch: 112%; letter-spacing: .22em; text-transform: uppercase; text-decoration: none; color: var(--tinta-suave); transition: color .2s, box-shadow .2s; }
+  .menu a:hover { color: var(--tinta); }
+  .menu a[aria-current="page"] { color: var(--tinta); box-shadow: inset 0 -2px 0 var(--marcador); }
+  .acciones { display: flex; align-items: center; gap: 2px; }
+  .conexion { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; font: 500 11px var(--fuente-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ctx); white-space: nowrap; }
+  .conexion i { width: 7px; height: 7px; border-radius: 50%; background: var(--ctx); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ctx) 18%, transparent); }
+  .conexion[data-nivel="critico"] i { animation: resp-punto .95s ease-in-out infinite; }
+  .boton-icono { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--tinta-suave); cursor: pointer; }
+  .boton-icono:hover { color: var(--tinta); background: var(--hover); }
+  .boton-icono svg { grid-area: 1 / 1; width: 19px; height: 19px; transition: opacity .35s ease, transform .55s var(--curva); }
+  :root[data-tema="oscuro"] .ico-luna, :root:not([data-tema="oscuro"]) .ico-sol { opacity: 0; transform: rotate(-90deg) scale(.5); }
+  .cuenta { position: relative; }
+  .menu-cuenta { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 240px; padding: 14px 16px; border: 1px solid var(--marco); background: var(--tablero); box-shadow: 0 14px 40px var(--sombra); animation: aparecer-suave .2s ease; }
+  .menu-cuenta p { margin: 0 0 4px; font-weight: 600; }
+  .menu-cuenta small { display: block; margin-bottom: 10px; font: 400 11px var(--fuente-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-suave); }
+  .menu-cuenta button { display: block; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--marco); background: none; text-align: left; cursor: pointer; }
+  .menu-cuenta button:hover { color: var(--marcador); }
 
-  /* ---------- Animación "respirando" (borde que brilla y se apaga) ---------- */
-  @keyframes respirar-ambar {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(224, 161, 0, 0); }
-    50%      { box-shadow: 0 0 0 4px rgba(224, 161, 0, .45), 0 0 18px 2px rgba(224, 161, 0, .35); }
-  }
-  @keyframes respirar-rojo {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(208, 56, 42, 0); }
-    50%      { box-shadow: 0 0 0 4px rgba(208, 56, 42, .45), 0 0 18px 2px rgba(208, 56, 42, .35); }
-  }
-
-  /* ---------- Cabecera ---------- */
-  .cabecera { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
-  .conexion-caja { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; color: var(--tinta-suave); font-size: 15px; text-align: right; }
-  .conexion { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 10px; border: 1.5px solid var(--c); border-radius: 999px; background: var(--tablero); color: var(--ctx); font-weight: 600; }
-  .conexion i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-
-  /* ---------- Avisos (lista desplegable) ---------- */
-  .aviso { position: relative; margin: 0 0 28px; border: 2px solid var(--c); border-left-width: 8px; border-radius: 8px; background: var(--cs); }
-  .aviso::after { content: ""; position: absolute; inset: -2px -2px -2px -8px; border-radius: 8px; pointer-events: none; animation: respirar-ambar 3.2s ease-in-out infinite; }
-  .aviso[data-nivel="critico"]::after { animation: respirar-rojo 1.8s ease-in-out infinite; }
-  .aviso-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%; padding: 13px 16px; border: 0; background: none; text-align: left; font-size: 18px; cursor: pointer; }
+  /* ---------- Avisos (recuadro desplegable) ---------- */
+  .zona-aviso { padding: 0 var(--margen); }
+  .aviso { position: relative; width: min(760px, 100%); margin: 0 auto; border: 1px solid var(--c); border-radius: 2px; background: var(--cs); animation: resp-ambar 2.8s ease-in-out infinite; }
+  .aviso[data-nivel="critico"] { animation: resp-rojo .95s ease-in-out infinite; }
+  .aviso-cab { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; border: 0; background: none; text-align: left; cursor: pointer; }
   .aviso-cab:disabled { cursor: default; }
-  .aviso-titulo { font-weight: 700; color: var(--ctx); }
-  .aviso-msg { flex: 1 1 260px; }
-  .aviso-mas { color: var(--tinta-suave); font-size: 15px; font-weight: 600; white-space: nowrap; }
-  .aviso-flecha { align-self: center; width: 10px; height: 10px; margin-left: 4px; border-right: 2.5px solid var(--tinta-suave); border-bottom: 2.5px solid var(--tinta-suave); transform: rotate(45deg) translateY(-3px); transition: transform .2s; }
+  .aviso-titulo { flex: none; font: 500 11px var(--fuente-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ctx); }
+  .aviso-titulo::before { content: "▲  "; }
+  .aviso-msg { flex: 1; font-size: 15px; }
+  .aviso-mas { flex: none; font: 500 12px var(--fuente-mono); letter-spacing: .08em; color: var(--ctx); white-space: nowrap; }
+  .aviso-flecha { flex: none; width: 8px; height: 8px; margin-left: -6px; border-right: 1.5px solid var(--ctx); border-bottom: 1.5px solid var(--ctx); transform: rotate(45deg) translateY(-3px); transition: transform .2s; }
   .aviso-cab[aria-expanded="true"] .aviso-flecha { transform: rotate(-135deg) translateY(-3px); }
-  .aviso-lista { list-style: none; margin: 0; padding: 0 16px 12px; border-top: 1px solid rgba(20, 33, 63, .12); }
-  .aviso-lista li { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid rgba(20, 33, 63, .08); font-size: 16px; }
-  .aviso-lista li:last-child { border-bottom: 0; }
-  .aviso-lista li i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); transform: translateY(1px); }
+  .aviso-lista { list-style: none; margin: 0; padding: 0 18px 10px; border-top: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .aviso-lista li { display: grid; grid-template-columns: 10px 1fr; gap: 12px; align-items: baseline; padding: 9px 0; font-size: 14px; }
+  .aviso-lista li i { width: 6px; height: 6px; background: var(--ctx); transform: translateY(-1px); }
 
-  /* ---------- Esquema + lecturas ---------- */
-  .principal { display: grid; gap: 32px; grid-template-columns: minmax(0, 1.3fr) minmax(320px, .9fr); align-items: start; }
-  @media (max-width: 1000px) { .principal { grid-template-columns: minmax(0, 1fr); } }
+  /* ---------- Vistas ---------- */
+  main { padding: 0 var(--margen) 88px; }
+  .vista { display: flex; flex-direction: column; align-items: center; padding-top: 56px; }
+  .titulo { margin: 0; font: 600 clamp(40px, 8vw, 116px)/.95 var(--fuente-num); font-stretch: 118%; letter-spacing: .06em; text-transform: uppercase; text-align: center; }
+  .titulo-vista { margin: 0; font: 500 clamp(28px, 4vw, 40px)/1.1 var(--fuente-num); font-stretch: 118%; letter-spacing: .14em; text-transform: uppercase; text-align: center; }
+  .linea-mono { margin: 12px 0 0; font: 400 11px/1.6 var(--fuente-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--tinta-suave); text-align: center; }
+  .nota { margin: 0 0 14px; color: var(--tinta-suave); font-size: 14px; }
+  h2 { margin: 0; font: 500 14px/1.3 var(--fuente-num); font-stretch: 112%; letter-spacing: .16em; text-transform: uppercase; }
 
-  .tablero { background: var(--tablero); border: 8px solid var(--marco); border-radius: 8px; padding: 12px; }
+  /* ---------- Esquema ---------- */
+  .esquema { width: min(860px, 100%); margin-top: 40px; }
   .lienzo { position: relative; aspect-ratio: 640 / 420; container-type: inline-size; }
   .lienzo svg { display: block; width: 100%; height: 100%; }
-
-  /* Dibujo estilo marcador */
-  .dibujo { stroke: var(--marcador); }
-  .dibujo .rell { fill: var(--tablero); }
-  .dibujo .liq { fill: #CFE0F7; stroke: none; }
+  .dibujo { stroke: var(--trazo); }
+  .dibujo .rell { fill: var(--pizarron); }
+  .dibujo .liq { fill: var(--liquido); stroke: none; }
+  .raya { stroke: var(--trazo); stroke-width: 1; opacity: .6; }
   .dibujo .sed { fill: url(#rayas); stroke: none; }
-  .dibujo .punto { fill: var(--marcador); stroke: none; }
+  .dibujo .punto { fill: var(--trazo); stroke: none; }
   .dibujo .gas { stroke: var(--gas); }
-  .rotulos text { font: 500 14px var(--fuente); fill: var(--tinta-suave); }
-  .lideres line { stroke: var(--marcador); stroke-width: 1.4; stroke-dasharray: 4 3; }
-  .lideres circle { fill: var(--marcador); }
+  .rotulos text { font: 400 10px var(--fuente-mono); letter-spacing: .16em; fill: var(--tenue); }
+  .lideres line { stroke: var(--contorno); stroke-width: 1; stroke-dasharray: 3 4; }
+  .lideres circle { fill: var(--contorno); }
+  @keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .trazando .dibujo :is(path, rect, circle):not(.liq):not(.sed) { stroke-dasharray: 1; animation: trazar 1.6s var(--curva) both; }
 
   /* Etiquetas de sensor sobre el esquema */
-  .tag { position: absolute; display: flex; min-width: 92px; transform: translate(-50%, -50%); background: var(--tablero); border: 1.5px solid var(--marcador); border-radius: 5px; overflow: hidden; }
-  .tag::before { content: ""; flex: none; width: 6px; background: var(--c); }
-  .tag-texto { display: flex; flex-direction: column; padding: 3px 9px 4px; line-height: 1.1; white-space: nowrap; }
-  .tag-etq { font-size: 13px; font-weight: 500; color: var(--tinta-suave); }
-  .tag-val { font: 600 22px/1.1 var(--fuente-num); font-variant-numeric: tabular-nums; }
-  .tag.sel { outline: 3px solid var(--marcador); outline-offset: 2px; }
-  .tag[data-nivel="critico"] { animation: respirar-rojo 1s ease-in-out infinite; }
-
+  .tag { position: absolute; display: flex; flex-direction: column; min-width: 112px; padding: 5px 10px 6px; transform: translate(-50%, -50%); background: var(--pizarron); border: 1px solid var(--c); border-radius: 2px; line-height: 1.15; white-space: nowrap; }
+  .tag-texto { display: flex; flex-direction: column; }
+  .tag-etq { font: 400 9px var(--fuente-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--tinta-suave); }
+  .tag[data-nivel="alerta"] .tag-etq, .tag[data-nivel="critico"] .tag-etq { color: var(--ctx); }
+  .tag-val { font: 400 16px var(--fuente-mono); font-variant-numeric: tabular-nums; text-transform: uppercase; }
+  .tag[data-nivel="critico"] .tag-val { color: var(--ctx); font-weight: 500; }
+  .tag.sel { outline: 1px solid var(--marcador); outline-offset: 3px; }
+  .tag[data-nivel="alerta"] { animation: resp-ambar 2.8s ease-in-out infinite; }
+  .tag[data-nivel="critico"] { animation: resp-rojo .95s ease-in-out infinite; }
   /* En pantallas angostas las etiquetas pasan a ser puntos de color */
-  @container (max-width: 540px) {
-    .tag { min-width: 0; width: 24px; height: 24px; border: 4px solid var(--c); border-radius: 50%; }
-    .tag::before, .tag-texto { display: none; }
+  @container (max-width: 560px) {
+    .tag { min-width: 0; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--ctx); }
+    .tag[data-nivel="sindato"] { background: var(--sindato); }
+    .tag-etq, .tag-val { display: none; }
+    .tag[data-nivel="alerta"] { animation: resp-punto 2.8s ease-in-out infinite; }
+    .tag[data-nivel="critico"] { animation: resp-punto .9s ease-in-out infinite; }
   }
 
-  /* Filas de lectura */
-  .filas { border-top: 1px solid var(--linea); }
-  .fila { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; column-gap: 16px; row-gap: 6px; align-items: center; width: 100%; margin: 0; padding: 14px 10px 14px 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; }
-  button.fila { cursor: pointer; }
-  button.fila:hover { background: rgba(36, 71, 196, .05); }
-  button.fila[aria-pressed="true"] { background: rgba(36, 71, 196, .09); }
-  .barra { grid-row: 1 / -1; grid-column: 1; align-self: stretch; background: var(--c); border-radius: 3px; }
-  .nombre { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 18px; line-height: 1.2; }
-  .linea-estado { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: 15px; font-weight: 500; }
-  .estado { color: var(--ctx); }
-  .estado:empty { display: none; }
-  .edad { color: var(--tinta-suave); font-weight: 400; }
-  .valor { grid-column: 3; grid-row: 1; text-align: right; white-space: nowrap; }
-  .valor b { font: 600 40px/1 var(--fuente-num); font-variant-numeric: tabular-nums; }
-  .valor i { margin-left: 4px; font-style: normal; font-size: 16px; color: var(--tinta-suave); }
-  .fila[data-tipo="alarma"] .valor b { font-size: 30px; color: var(--ctx); }
-  .fila[data-nivel="sindato"] .valor b { color: var(--sindato-tx); }
-
-  .medidor { grid-column: 2 / -1; grid-row: 2; position: relative; height: 10px; margin-top: 6px; border-radius: 5px; background: var(--critico-bg); }
+  /* ---------- Recuadros de lectura ---------- */
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; width: min(1040px, 100%); margin-top: 36px; }
+  .tarjeta { display: flex; flex-direction: column; width: 100%; margin: 0; padding: 22px 24px 20px; border: 1px solid var(--marco); border-radius: 2px; background: var(--tablero); text-align: left; transition: border-color .45s ease, background-color .45s ease; }
+  button.tarjeta { cursor: pointer; }
+  button.tarjeta:hover { border-color: var(--contorno); }
+  .tarjeta[data-nivel="alerta"], .tarjeta[data-nivel="critico"] { border-color: var(--c); background: var(--cs); }
+  .tarjeta[data-nivel="alerta"] { animation: resp-ambar 2.8s ease-in-out infinite; }
+  .tarjeta[data-nivel="critico"] { animation: resp-rojo .95s ease-in-out infinite; }
+  .t-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 400 11px var(--fuente-mono); letter-spacing: .16em; text-transform: uppercase; }
+  .t-nombre { color: var(--tinta-suave); }
+  .estado { color: var(--ctx); text-align: right; }
+  .valor { margin-top: 10px; white-space: nowrap; }
+  .valor b { font: 300 60px/1 var(--fuente-num); font-variant-numeric: tabular-nums; }
+  .valor i { margin-left: 6px; font-style: normal; font-size: 18px; color: var(--tinta-suave); }
+  .tarjeta[data-tipo="alarma"] .valor b { font-size: 44px; line-height: 1.36; font-stretch: 112%; letter-spacing: .04em; text-transform: uppercase; }
+  .tarjeta[data-tipo="alarma"][data-nivel="critico"] .valor b { color: var(--ctx); }
+  .tarjeta[data-nivel="sindato"] .valor b { color: var(--tinta-suave); }
+  .medidor { position: relative; height: 2px; margin-top: 18px; background: var(--critico-bg); }
   .medidor .z-alerta, .medidor .z-ok { position: absolute; top: 0; bottom: 0; }
   .medidor .z-alerta { background: var(--alerta-bg); }
   .medidor .z-ok { background: var(--ok-bg); }
-  .aguja { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; background: var(--tinta); border: 1px solid var(--tablero); border-radius: 2px; transition: left .6s ease; }
-  .extremos { grid-column: 2 / -1; grid-row: 3; display: flex; justify-content: space-between; font-size: 13px; color: var(--tinta-suave); }
+  .aguja { position: absolute; top: -5px; width: 2px; height: 12px; margin-left: -1px; background: var(--tinta); transition: left .6s ease; }
+  .t-pie { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font: 400 11px var(--fuente-mono); color: var(--tenue); }
 
   /* Sensores de gas individuales */
-  .gas-lista { grid-column: 2 / -1; grid-row: 2; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 8px; }
-  .gas-sensor { display: flex; flex-direction: column; gap: 1px; padding: 8px 11px 9px; border: 2px solid var(--c); border-radius: 7px; background: var(--cs); line-height: 1.25; }
-  .gas-sensor[data-nivel="critico"] { animation: respirar-rojo .9s ease-in-out infinite; }
-  .gs-nombre { font-weight: 600; font-size: 15px; }
-  .gs-estado { font: 600 21px/1.15 var(--fuente-num); color: var(--ctx); }
-  .gs-lect { font-size: 13px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+  .gas-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+  .gas-sensor { display: flex; flex-direction: column; padding-top: 8px; border-top: 2px solid var(--cb); font: 400 11px/1.4 var(--fuente-mono); color: var(--tinta-suave); transition: border-color .45s ease, color .45s ease; }
+  .gas-sensor[data-nivel="critico"] { color: var(--ctx); animation: resp-punto .9s ease-in-out infinite; }
+  .gs-nombre { text-transform: uppercase; letter-spacing: .06em; }
+  .gs-estado { text-transform: uppercase; letter-spacing: .1em; }
 
-  /* ---------- Secciones inferiores ---------- */
-  .seccion { margin-top: 52px; }
-  .seccion-cab { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-  .seccion-cab h2 { margin: 0; }
-  .controles { display: flex; flex-wrap: wrap; gap: 10px 20px; }
-  .segmento { display: inline-flex; border: 1.5px solid var(--marcador); border-radius: 7px; overflow: hidden; background: var(--tablero); }
-  .segmento button { padding: 6px 14px; border: 0; border-right: 1.5px solid var(--marcador); background: none; font-weight: 500; cursor: pointer; }
-  .segmento button:last-child { border-right: 0; }
-  .segmento button[aria-pressed="true"] { background: var(--marcador); color: #fff; }
+  /* ---------- Controles tipo segmento ---------- */
+  .controles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; margin-top: 26px; }
+  .segmento { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rejilla); font: 400 12px var(--fuente-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .segmento button { min-height: 40px; padding: 8px 14px; border: 0; background: none; color: var(--tinta-suave); text-transform: uppercase; cursor: pointer; }
+  .segmento button:hover { color: var(--tinta); }
+  .segmento button[aria-pressed="true"] { background: var(--tinta); color: var(--pizarron); }
   .segmento button:focus-visible { outline-offset: -3px; }
 
-  /* Gráfica */
-  .grafica { position: relative; background: var(--tablero); border: 1px solid var(--linea); border-radius: 8px; padding: 8px; }
+  /* ---------- Tendencia ---------- */
+  .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 48px; margin-top: 30px; font: 400 11px var(--fuente-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--tinta-suave); }
+  .stats b { margin-left: 8px; font: 400 22px var(--fuente-num); letter-spacing: 0; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .grafica { position: relative; width: min(1120px, 100%); margin-top: 16px; }
   #grafica-svg { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
   .grafica svg { display: block; width: 100%; }
-  .grafica text { font: 400 13px var(--fuente); fill: var(--tinta-suave); }
-  .gz-crit { fill: var(--critico-bg); opacity: .45; }
-  .gz-alerta { fill: var(--alerta-bg); opacity: .65; }
-  .gz-ok { fill: var(--ok-bg); opacity: .65; }
-  .g-rejilla { stroke: #FFFFFF; stroke-opacity: .85; stroke-width: 1.2; }
-  .g-rejilla-menor { stroke: #FFFFFF; stroke-opacity: .5; stroke-width: 1; }
-  .g-marco { fill: none; stroke: var(--linea); }
-  .g-linea { fill: none; stroke: var(--marcador); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
-  .g-punto { fill: var(--marcador); stroke: var(--tablero); stroke-width: 2; }
-  .g-valor { font: 600 16px var(--fuente-num) !important; fill: var(--tinta) !important; }
-  .g-cruz { stroke: var(--tinta); stroke-width: 1.2; stroke-dasharray: 4 3; }
-  .g-cursor { fill: var(--tablero); stroke: var(--marcador); stroke-width: 3; }
-  .tooltip { position: absolute; z-index: 2; min-width: 150px; padding: 8px 11px; border: 1.5px solid var(--marcador); border-radius: 7px; background: var(--tablero); box-shadow: 0 4px 14px rgba(20, 33, 63, .18); pointer-events: none; line-height: 1.25; }
-  .tt-fecha { font-size: 13px; color: var(--tinta-suave); white-space: nowrap; }
-  .tt-valor { font: 600 26px/1.1 var(--fuente-num); font-variant-numeric: tabular-nums; }
-  .tt-valor span { font: 400 15px var(--fuente); color: var(--tinta-suave); }
-  .tt-estado { font-size: 14px; font-weight: 600; color: var(--ctx); }
-  .leyenda { margin: 10px 2px 0; color: var(--tinta-suave); font-size: 15px; }
+  .grafica text { font: 400 11px var(--fuente-mono); fill: var(--tenue); }
+  .gz-crit { fill: var(--zona-crit); }
+  .gz-alerta { fill: var(--zona-alerta); }
+  .gz-ok { fill: var(--zona-ok); }
+  .g-rejilla { stroke: var(--rejilla-graf); stroke-opacity: .6; stroke-width: 1; }
+  .g-rejilla-menor { stroke: var(--rejilla-graf); stroke-opacity: .3; stroke-width: 1; }
+  .g-marco { fill: none; stroke: none; }
+  .g-linea { fill: none; stroke: var(--marcador); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .g-punto { fill: var(--pizarron); stroke: var(--marcador); stroke-width: 2; }
+  .g-valor { font: 500 13px var(--fuente-mono) !important; fill: var(--tinta) !important; }
+  .g-cruz { stroke: var(--tinta); stroke-width: 1; stroke-dasharray: 3 4; }
+  .g-cursor { fill: var(--pizarron); stroke: var(--marcador); stroke-width: 2.5; }
+  .tooltip { position: absolute; z-index: 2; min-width: 160px; padding: 9px 12px; border: 1px solid var(--contorno); border-radius: 2px; background: var(--tablero); box-shadow: 0 8px 24px var(--sombra); pointer-events: none; line-height: 1.3; }
+  .tt-fecha { font: 400 11px var(--fuente-mono); color: var(--tinta-suave); white-space: nowrap; }
+  .tt-valor { font: 400 26px/1.15 var(--fuente-num); font-variant-numeric: tabular-nums; }
+  .tt-valor span { font: 400 14px var(--fuente); color: var(--tinta-suave); }
+  .tt-estado { font: 500 11px var(--fuente-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ctx); }
+  .leyenda { width: min(1120px, 100%); margin: 14px 0 0; font: 400 11px/1.7 var(--fuente-mono); letter-spacing: .06em; color: var(--tinta-suave); text-align: center; }
 
-  .pie { display: grid; gap: 44px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
-
-  /* Bitácora */
-  .bit-cab { margin-bottom: 12px; }
-  .hist-estado { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border: 1.5px solid var(--c); border-radius: 999px; background: var(--tablero); color: var(--ctx); font-size: 13px; font-weight: 600; }
-  .hist-estado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-  .filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; font-size: 15px; }
-  .filtros select, .form-rev input, .form-rev select { padding: 6px 8px; border: 1.5px solid var(--linea); border-radius: 6px; background: var(--tablero); }
-  .filtros select:focus-visible, .form-rev input:focus-visible, .form-rev select:focus-visible { outline: 3px solid var(--marcador); outline-offset: 1px; }
-  .filtros .conteo { color: var(--tinta-suave); margin-left: auto; }
-  .bitacora ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; border-top: 1px solid var(--linea); }
-  .bitacora li.ev { display: grid; grid-template-columns: auto 12px 1fr; gap: 12px; align-items: baseline; padding: 9px 4px; border-bottom: 1px solid var(--linea); }
-  .bitacora time { display: flex; flex-direction: column; align-items: flex-end; min-width: 64px; line-height: 1.15; }
-  .bitacora time b { font: 600 17px var(--fuente-num); font-variant-numeric: tabular-nums; color: var(--tinta-suave); }
-  .bitacora time small { font-size: 12px; color: var(--tinta-suave); }
-  .bitacora li.ev i { align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  /* ---------- Bitácora ---------- */
+  .bloque { width: min(760px, 100%); }
+  .hist-estado { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font: 400 11px var(--fuente-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ctx); }
+  .hist-estado::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ctx); }
+  .filtros { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; margin: 26px 0 20px; font: 400 12px var(--fuente-mono); letter-spacing: .06em; }
+  .filtros select, .form-rev select { min-height: 40px; padding: 8px 34px 8px 12px; border: 1px solid var(--rejilla); border-radius: 0; background: var(--tablero) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238A94A3' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 12px center; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  .filtros .conteo { color: var(--tinta-suave); text-transform: uppercase; letter-spacing: .12em; }
+  .bitacora ul { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; }
+  .bitacora li.ev { display: grid; grid-template-columns: 76px 8px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 13px 0; border-top: 1px solid var(--linea); font-size: 14px; }
+  .bitacora time { display: flex; flex-direction: column; line-height: 1.2; }
+  .bitacora time b { font: 400 12px var(--fuente-mono); font-variant-numeric: tabular-nums; color: var(--tinta-suave); }
+  .bitacora time small { display: none; }
+  .bitacora li.ev i { width: 6px; height: 6px; background: var(--ctx); transform: translateY(-1px); }
+  .bitacora li.ev[data-nivel="info"] i { background: var(--marcador); }
   .bitacora li.ev[data-tipo="lectura"] span { color: var(--tinta-suave); }
-  .bitacora li.sep { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; padding: 8px 0 6px; background: var(--pizarron); }
-  .bitacora li.sep span { padding: 2px 12px; border-radius: 999px; background: var(--marco); color: var(--tinta); font-size: 13px; font-weight: 600; }
-  .bitacora li.vacio { padding: 14px 4px; color: var(--tinta-suave); }
-  .bitacora .mas { display: block; margin: 10px auto 0; }
+  .bitacora li.sep { position: sticky; top: 0; z-index: 1; padding: 14px 0 8px; background: var(--pizarron); font: 400 11px var(--fuente-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--tenue); }
+  .bitacora li.sep span { padding: 0; }
+  .bitacora li.vacio { padding: 18px 0; color: var(--tinta-suave); text-align: center; }
+  .bitacora .mas { display: block; margin: 24px auto 0; }
 
-  /* Revisiones de seguridad */
-  .lista-check { list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid var(--linea); }
+  /* ---------- Seguridad ---------- */
+  .seg-grid { display: flex; flex-wrap: wrap; gap: 24px; width: min(1040px, 100%); margin-top: 36px; }
+  .seg-col { flex: 1 1 420px; min-width: 0; padding: 26px 26px 24px; border: 1px solid var(--marco); background: var(--tablero); }
+  .seg-col.historia { flex-basis: 340px; background: none; }
+  .seg-col h2 { margin-bottom: 16px; }
+  .lista-check { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--linea); }
   .lista-check li { border-bottom: 1px solid var(--linea); }
-  .lista-check label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 4px; cursor: pointer; }
-  .lista-check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--marcador); }
-  .form-rev { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 14px; }
-  .form-rev label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 500; }
-  .check-pie { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; color: var(--tinta-suave); font-size: 15px; }
-  .rev-error { margin: 10px 0 0; color: var(--ctx, var(--critico-tx)); font-weight: 600; font-size: 15px; }
-  .rev-ultimas { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 16px 0 10px; font-size: 15px; }
-  .rev-ultimas dt { color: var(--tinta-suave); }
-  .rev-ultimas dd { margin: 0; font-weight: 600; }
+  .lista-check label { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; font-size: 15px; cursor: pointer; }
+  .lista-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--tinta); }
+  .form-rev { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 16px; }
+  .form-rev label, .campo-resp { display: flex; flex-direction: column; gap: 6px; font: 400 11px var(--fuente-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-suave); }
+  .form-rev select { width: 100%; font: 400 14px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+  .campo-resp b { font: 500 15px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+  .check-pie { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font: 400 11px var(--fuente-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-suave); }
+  .rev-error { margin: 12px 0 0; color: var(--ctx, var(--critico-tx)); font-size: 14px; font-weight: 500; }
+  .rev-recientes { list-style: none; margin: 0 0 18px; padding: 0; border-top: 1px solid var(--linea); }
+  .rev-recientes li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--linea); font-size: 14px; }
+  .rev-recientes .n { font: 400 12px var(--fuente-mono); color: var(--marcador); }
+  .rev-recientes .p { font: 400 12px var(--fuente-mono); color: var(--ctx); }
+  .rev-recientes small { display: block; font: 400 11px var(--fuente-mono); color: var(--tenue); }
 
-  .boton { padding: 10px 18px; border: 0; border-radius: 6px; background: var(--marcador); color: #fff; font-weight: 600; cursor: pointer; }
-  .boton:hover { background: #1B379A; }
-  .boton-sec { padding: 8px 14px; border: 1.5px solid var(--marcador); border-radius: 6px; background: var(--tablero); font-weight: 500; cursor: pointer; }
-  .boton-sec:hover { background: #E3E9F8; }
-  .boton-sec[aria-pressed="true"] { background: var(--marcador); color: #fff; }
-
-  /* Acceso (login) */
-  .acceso { display: grid; place-items: center; min-height: 100vh; padding: 24px 16px; }
-  .acceso-tarjeta { width: min(420px, 100%); padding: 28px 26px 22px; border: 8px solid var(--marco); border-radius: 10px; background: var(--tablero); }
-  .acceso-marca { margin: 0 0 4px; font: 600 15px var(--fuente); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-suave); }
-  .form-acceso, .dlg-form form { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
-  .dlg-form form { margin-top: 0; }
-  .form-acceso label, .dlg-form label { display: flex; flex-direction: column; gap: 5px; font-size: 15px; font-weight: 500; }
-  .form-acceso input, .dlg-form input { padding: 10px 12px; border: 1.5px solid var(--linea); border-radius: 6px; background: #fff; font-size: 17px; }
-  .form-acceso input:focus-visible, .dlg-form input:focus-visible { outline: 3px solid var(--marcador); outline-offset: 1px; }
-  .form-acceso .boton { margin-top: 4px; padding: 12px; font-size: 17px; }
-  .acceso-nota { margin: 18px 0 0; font-size: 14px; }
-  .dlg-form { width: min(440px, calc(100vw - 24px)); }
-  .dlg-form h2 { margin: 0; }
-  .dlg-botones { display: flex; flex-wrap: wrap; gap: 10px; }
-  .sesion { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 12px; font-size: 14px; }
-  .sesion #usuario-nombre { font-weight: 600; color: var(--tinta); }
-  .enlace { padding: 0; border: 0; background: none; color: var(--marcador); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-  .boton:disabled { opacity: .7; cursor: wait; }
-
-  /* Responsable y fotos de la revisión */
-  .campo-resp { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 500; }
-  .campo-resp b { padding: 6px 0; font-size: 17px; }
-  .fotos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; }
+  /* Fotos de la revisión */
+  .fotos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; }
   .boton-foto { display: inline-flex; align-items: center; gap: 8px; }
-  .fotos-conteo { font-size: 15px; font-weight: 600; color: var(--ctx); }
+  .fotos-conteo { font: 400 11px var(--fuente-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ctx); }
   .fotos-prev { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
   .fotos-prev:empty { display: none; }
   .fotos-prev figure { position: relative; margin: 0; }
-  .fotos-prev img { display: block; width: 76px; height: 76px; object-fit: cover; border-radius: 6px; border: 1.5px solid var(--linea); }
+  .fotos-prev img { display: block; width: 76px; height: 76px; object-fit: cover; border: 1px solid var(--marco); }
   .fotos-prev button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--critico); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
-  .rev-fotos { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px 74px; font-size: 14px; color: var(--tinta-suave); }
-  .rev-fotos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1.5px solid var(--linea); }
+  .rev-fotos { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px 72px; font-size: 13px; color: var(--tinta-suave); }
+  .rev-fotos img { display: block; width: 96px; height: 96px; object-fit: cover; border: 1px solid var(--marco); }
 
-  /* Ventana de historial */
-  dialog { width: min(640px, calc(100vw - 24px)); max-height: min(85vh, 760px); padding: 0; border: 0; border-radius: 10px; background: var(--pizarron); color: var(--tinta); box-shadow: 0 18px 50px rgba(20, 33, 63, .35); }
-  dialog::backdrop { background: rgba(20, 33, 63, .45); }
-  .dlg-cab { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; background: var(--pizarron); border-bottom: 1px solid var(--linea); }
-  .dlg-cab h2 { margin: 0; }
-  .dlg-cerrar { width: 38px; height: 38px; border: 1.5px solid var(--marcador); border-radius: 6px; background: var(--tablero); font-size: 24px; line-height: 1; cursor: pointer; }
-  .dlg-cuerpo { padding: 14px 18px 18px; }
-  .rev-tarjeta { margin-bottom: 10px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--tablero); }
-  .rev-tarjeta[open] { border-color: var(--marcador); }
-  .rev-tarjeta summary { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; padding: 11px 14px; cursor: pointer; list-style: none; }
+  /* ---------- Botones ---------- */
+  .boton { min-height: 46px; padding: 0 24px; border: 0; border-radius: 2px; background: var(--tinta); color: var(--pizarron); font: 600 12px var(--fuente-num); font-stretch: 112%; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; }
+  .boton:hover { opacity: .88; }
+  .boton:disabled { opacity: .6; cursor: wait; }
+  .boton-sec { min-height: 44px; padding: 0 20px; border: 1px solid var(--contorno); border-radius: 2px; background: transparent; font: 600 12px var(--fuente-num); font-stretch: 112%; letter-spacing: .18em; text-transform: uppercase; cursor: pointer; }
+  .boton-sec:hover { border-color: var(--tinta); }
+  .boton-sec[aria-pressed="true"] { background: var(--tinta); color: var(--pizarron); }
+  .enlace { padding: 0; border: 0; background: none; color: var(--marcador); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+  /* ---------- Barra inferior (celular) ---------- */
+  .barra-inf { display: none; }
+
+  /* ---------- Acceso (login) ---------- */
+  .acceso { position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
+  .acceso-fondo { position: absolute; left: 50%; top: 50%; width: min(1180px, 130%); transform: translate(-50%, -46%); opacity: .12; pointer-events: none; }
+  .acceso-sup { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px var(--margen); }
+  .acceso-centro { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px 20px 64px; }
+  .acceso-tarjeta { width: min(400px, 100%); }
+  .acceso-marca { margin: 0; font: 400 12px var(--fuente-mono); letter-spacing: .22em; color: var(--tinta-suave); }
+  .acceso-tarjeta h1 { margin: 14px 0 0; font: 600 clamp(40px, 11vw, 52px)/.95 var(--fuente-num); font-stretch: 118%; letter-spacing: .05em; text-transform: uppercase; }
+  .acceso-tarjeta .sub { margin: 14px 0 0; color: var(--tinta-suave); }
+  .form-acceso { display: flex; flex-direction: column; gap: 26px; margin-top: 40px; }
+  .form-acceso label { display: flex; flex-direction: column; gap: 8px; font: 400 11px var(--fuente-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--tinta-suave); }
+  .form-acceso input { padding: 10px 0; border: 0; border-bottom: 1px solid var(--contorno); border-radius: 0; background: transparent; font: 400 17px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+  .form-acceso input:focus { outline: none; border-bottom-color: var(--marcador); }
+  .form-acceso .boton { min-height: 52px; margin-top: 6px; font-size: 14px; letter-spacing: .22em; }
+  .acceso-nota { margin: 28px 0 0; font-size: 13px; }
+  .acceso-pie { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 20px var(--margen); border-top: 1px solid var(--marco); font: 400 11px var(--fuente-mono); letter-spacing: .14em; color: var(--tenue); }
+
+  /* ---------- Ventanas (diálogos) ---------- */
+  dialog { width: min(640px, calc(100vw - 24px)); max-height: min(85vh, 760px); padding: 0; border: 1px solid var(--marco); border-radius: 2px; background: var(--tablero); color: var(--tinta); box-shadow: 0 24px 60px var(--sombra-fuerte); }
+  dialog::backdrop { background: var(--velo); }
+  .dlg-cab { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; background: var(--tablero); border-bottom: 1px solid var(--marco); }
+  .dlg-cab h2 { margin: 0; font-size: 15px; }
+  .dlg-cerrar { width: 40px; height: 40px; border: 1px solid var(--contorno); border-radius: 2px; background: none; font-size: 22px; line-height: 1; cursor: pointer; }
+  .dlg-cuerpo { padding: 16px 20px 20px; }
+  .dlg-form { width: min(440px, calc(100vw - 24px)); }
+  .dlg-form form { display: flex; flex-direction: column; gap: 16px; }
+  .dlg-form h2 { margin: 0; font-size: 18px; }
+  .dlg-form label { display: flex; flex-direction: column; gap: 8px; font: 400 11px var(--fuente-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-suave); }
+  .dlg-form input { padding: 10px 0; border: 0; border-bottom: 1px solid var(--contorno); border-radius: 0; background: transparent; font: 400 17px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+  .dlg-form input:focus { outline: none; border-bottom-color: var(--marcador); }
+  .dlg-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rev-tarjeta { margin-bottom: 10px; border: 1px solid var(--marco); background: var(--pizarron); }
+  .rev-tarjeta[open] { border-color: var(--contorno); }
+  .rev-tarjeta summary { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; padding: 12px 16px; cursor: pointer; list-style: none; }
   .rev-tarjeta summary::-webkit-details-marker { display: none; }
-  .rev-num { grid-row: 1 / 3; display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 6px; border-radius: 8px; background: var(--marcador); color: #fff; font: 700 22px var(--fuente-num); }
-  .rev-fecha { font-weight: 600; }
-  .rev-detalle { grid-column: 2; font-size: 14px; color: var(--tinta-suave); }
-  .rev-puntos { grid-row: 1 / 3; grid-column: 3; font: 600 18px var(--fuente-num); color: var(--ctx); }
-  .rev-items { list-style: none; margin: 0; padding: 4px 14px 12px 74px; }
-  .rev-items li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--linea); font-size: 15px; }
+  .rev-num { grid-row: 1 / 3; display: grid; place-items: center; min-width: 42px; height: 42px; padding: 0 6px; border: 1px solid var(--marcador); color: var(--marcador); font: 400 14px var(--fuente-mono); }
+  .rev-fecha { font-weight: 500; }
+  .rev-detalle { grid-column: 2; font-size: 13px; color: var(--tinta-suave); }
+  .rev-puntos { grid-row: 1 / 3; grid-column: 3; font: 400 14px var(--fuente-mono); color: var(--ctx); }
+  .rev-items { list-style: none; margin: 0; padding: 4px 16px 12px 72px; }
+  .rev-items li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--marco); font-size: 14px; }
   .rev-items li b { width: 18px; color: var(--ctx); }
 
-  .demo { padding: 18px 20px; border: 2px dashed var(--marcador); border-radius: 8px; }
-  .demo h2 { font-size: 22px; margin-bottom: 4px; }
+  /* ---------- Ventana del reporte en Excel ---------- */
+  .dlg-reporte { width: min(600px, calc(100vw - 24px)); }
+  .rep { display: flex; flex-direction: column; gap: 22px; }
+  .rep-grupo { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .rep-grupo legend { margin-bottom: 10px; padding: 0; font: 500 13px var(--fuente-num); font-stretch: 112%; letter-spacing: .16em; text-transform: uppercase; }
+  .rep-fechas { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; }
+  .rep-fechas label, .rep-detalle-et { display: flex; flex-direction: column; gap: 6px; font: 400 11px var(--fuente-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-suave); }
+  .rep input[type="date"], .rep select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--rejilla); border-radius: 0; background: var(--pizarron); font: 400 15px var(--fuente); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+  .rep-ayuda { margin: 8px 0 0; font: 400 11px/1.6 var(--fuente-mono); color: var(--tinta-suave); }
+  .rep-checks { display: grid; gap: 2px 18px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .rep-checks label, .rep-resumen { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 15px; cursor: pointer; }
+  .rep-checks input, .rep-resumen input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--tinta); }
+  .rep-checks small { display: block; color: var(--tinta-suave); font-size: 13px; line-height: 1.25; }
+  .rep-resumen { margin-top: 8px; }
+  .rep-estimacion { padding: 12px 14px; border: 1px solid var(--c); border-radius: 2px; background: var(--cs); font-size: 14px; line-height: 1.45; }
+  .rep-estimacion:empty { display: none; }
+  .rep-estimacion b { color: var(--ctx); }
+  .rep-estimacion p { margin: 0; }
+  .rep-estimacion p + p { margin-top: 6px; }
+  .rep-progreso p { margin: 6px 0 0; font: 400 11px var(--fuente-mono); color: var(--tinta-suave); }
+  .rep-barra { height: 2px; background: var(--rejilla); overflow: hidden; }
+  .rep-barra span { display: block; width: 0; height: 100%; background: var(--marcador); transition: width .3s ease; }
+  .rep-progreso.indeterminado .rep-barra span { width: 35% !important; animation: barra-ir 1.2s ease-in-out infinite; }
+  @keyframes barra-ir { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  .rep-nota { margin: 0; font-size: 13px; }
+
+  /* ---------- Modo simulado ---------- */
+  .demo { width: min(1040px, 100%); margin-top: 48px; padding: 20px 22px; border: 1px dashed var(--contorno); }
+  .demo h2 { margin-bottom: 6px; }
   .demo-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 
-  @media (max-width: 560px) {
-    .valor b { font-size: 34px; }
-    .fila[data-tipo="alarma"] .valor b { font-size: 24px; }
-    .gas-lista { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-    .aviso-cab { font-size: 16px; }
-    .rev-items { padding-left: 14px; }
-    .rev-fotos { padding-left: 14px; }
-    .segmento button { padding: 6px 10px; }
+  /* ---------- Animaciones suaves ---------- */
+  @keyframes aparecer { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes aparecer-suave { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dlg-entrar { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+  .acceso-tarjeta { animation: aparecer .7s var(--curva) both; }
+  .form-acceso { animation: aparecer-suave .45s ease both; }
+  .entra { animation: aparecer .6s var(--curva) both; }
+  dialog[open] { animation: dlg-entrar .28s var(--curva); }
+  dialog[open]::backdrop { animation: aparecer-suave .28s ease; }
+  .boton, .boton-sec, .segmento button, .boton-icono, .enlace { transition: background-color .18s ease, color .18s ease, border-color .18s ease, opacity .18s ease, transform .12s ease; }
+  .boton:active, .boton-sec:active, .boton-icono:active { transform: scale(.97); }
+  .estado, .gs-estado, .conexion, .conexion i, .hist-estado, .tag { transition: color .45s ease, background-color .45s ease, border-color .45s ease; }
+
+  /* ---------- Celular y pantallas angostas ---------- */
+  @media (max-width: 760px) {
+    .barra-sup { flex-wrap: nowrap; padding: 6px 6px 6px 18px; }
+    .barra-sup .menu { display: none; }
+    .marca { font-size: 13px; letter-spacing: .32em; }
+    .conexion { margin-right: 6px; }
+    .conexion span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .zona-aviso { padding: 0 16px; }
+    .aviso-cab { padding: 12px 14px; gap: 10px; }
+    .aviso-titulo { display: none; }
+    .aviso-msg::before { content: "▲  "; font: 500 12px var(--fuente-mono); color: var(--ctx); }
+    main { padding: 0 16px 104px; }
+    .vista { padding-top: 30px; }
+    .titulo { font-size: 38px; }
+    .titulo-vista { font-size: 28px; }
+    .esquema { margin-top: 22px; }
+    .tarjetas { gap: 12px; margin-top: 22px; }
+    .tarjeta { padding: 16px 18px; }
+    .valor { margin-top: 6px; }
+    .valor b { font-size: 50px; }
+    .tarjeta[data-tipo="alarma"] .valor b { font-size: 36px; }
+    .medidor { margin-top: 14px; }
+    .controles, .segmento { width: 100%; }
+    .segmento { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .segmento button { min-height: 44px; padding: 8px 4px; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; text-align: center; }
+    .stats span { display: flex; flex-direction: column; }
+    .stats b { margin: 2px 0 0; font-size: 22px; }
+    .filtros select { flex: 1 1 140px; }
+    .bitacora li.ev { grid-template-columns: 8px minmax(0, 1fr) auto; }
+    .bitacora li.ev time { order: 3; }
+    .bitacora li.ev i { order: 1; }
+    .bitacora li.ev span { order: 2; }
+    .seg-col { padding: 18px 16px; }
+    .rev-items, .rev-fotos { padding-left: 16px; }
+    .barra-inf { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--marco); background: color-mix(in srgb, var(--pizarron) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .barra-inf a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 12px; font: 500 10px var(--fuente-num); font-stretch: 112%; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--tinta-suave); }
+    .barra-inf a svg { width: 20px; height: 20px; }
+    .barra-inf a[aria-current="page"] { color: var(--tinta); box-shadow: inset 0 2px 0 var(--marcador); }
   }
 
-  /* Sin animaciones para quien las desactiva: borde fijo más grueso */
+  /* Sin animaciones para quien las desactiva: borde fijo en su lugar */
   @media (prefers-reduced-motion: reduce) {
-    .aviso::after, .tag[data-nivel="critico"], .gas-sensor[data-nivel="critico"] { animation: none; }
-    .aviso::after { box-shadow: 0 0 0 3px var(--c); }
-    .gas-sensor[data-nivel="critico"], .tag[data-nivel="critico"] { box-shadow: 0 0 0 3px var(--critico); }
-    .aguja, .aviso-flecha { transition: none; }
+    .aviso, .tarjeta, .tag, .gas-sensor, .conexion i { animation: none !important; }
+    .aviso, .tarjeta[data-nivel="alerta"], .tarjeta[data-nivel="critico"], .tag[data-nivel="alerta"], .tag[data-nivel="critico"] { box-shadow: 0 0 0 2px var(--c); }
+    .aguja, .aviso-flecha, .boton-icono svg, .rep-barra span { transition: none; }
+    .acceso-tarjeta, .form-acceso, .entra, dialog[open], dialog[open]::backdrop, .menu-cuenta { animation: none; }
+    .trazando .dibujo :is(path, rect, circle) { animation: none; stroke-dasharray: none; }
+    .boton:active, .boton-sec:active, .boton-icono:active { transform: none; }
+    .rep-progreso.indeterminado .rep-barra span { animation: none; width: 100% !important; opacity: .5; }
   }
 </style>
 </head>
 <body>
+<!-- ===================== ACCESO (inicio de sesión) ===================== -->
 <div id="acceso" class="acceso">
-  <div class="acceso-tarjeta">
-    <p class="acceso-marca">MetaBiol</p>
-    <h1>Biodigestor</h1>
-    <p class="sub">Monitoreo en tiempo real</p>
-    <form id="form-login" class="form-acceso" hidden>
-      <label>Usuario
-        <input id="login-correo" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="grupo, docentes o mantenimiento" required>
-      </label>
-      <label>Contraseña
-        <input id="login-clave" type="password" autocomplete="current-password" required>
-      </label>
-      <button id="login-btn" class="boton" type="submit">Entrar</button>
-    </form>
-    <p id="acceso-cargando" class="nota">Cargando…</p>
-    <p id="login-error" class="rev-error" data-nivel="critico" role="alert" hidden></p>
-    <p class="nota acceso-nota">¿No tienes cuenta u olvidaste tu contraseña? Pídela al administrador del proyecto (fcristianernesto@gmail.com).</p>
+  <svg class="acceso-fondo" viewBox="0 0 640 420" aria-hidden="true" fill="none" stroke="var(--marcador)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 340H624"/><rect x="66" y="148" width="78" height="192"/><path d="M40 70H170L128 148H82Z"/><rect x="93" y="28" width="24" height="20"/><path d="M105 48V128M105 148V250H161"/><circle cx="176" cy="250" r="15"/><path d="M191 243H290M191 257H290"/><path d="M290 340V184a14 14 0 0 1 14-14H426a14 14 0 0 1 14 14V340"/><path d="M291 216H439"/><path d="M365 170V90H606"/><circle cx="365" cy="122" r="14"/><rect x="549" y="98" width="22" height="14"/>
+  </svg>
+  <div class="acceso-sup">
+    <span class="marca">METABIOL</span>
+    <button class="btn-tema boton-icono" type="button" aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
+      <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/></svg>
+      <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+    </button>
   </div>
+  <div class="acceso-centro">
+    <div class="acceso-tarjeta">
+      <p class="acceso-marca">ACCESO AL MONITOREO</p>
+      <h1>Biodigestor</h1>
+      <p class="sub">Entra con la cuenta de tu equipo para ver los datos en vivo.</p>
+      <form id="form-login" class="form-acceso" hidden>
+        <label>Usuario
+          <input id="login-correo" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="grupo, docentes o mantenimiento" required>
+        </label>
+        <label>Contraseña
+          <input id="login-clave" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="login-btn" class="boton" type="submit">Entrar</button>
+      </form>
+      <p id="acceso-cargando" class="linea-mono" style="text-align:left">Cargando…</p>
+      <p id="login-error" class="rev-error" data-nivel="critico" role="alert" hidden></p>
+      <p class="nota acceso-nota">¿No tienes cuenta u olvidaste tu contraseña? Pídela al administrador del proyecto (fcristianernesto@gmail.com).</p>
+    </div>
+  </div>
+  <div class="acceso-pie"><span>SISTEMA DE MONITOREO 24/7</span><span>TEMPERATURA · PRESIÓN · GAS</span></div>
 </div>
 
-<div id="app" class="pagina" hidden>
-
-  <header class="cabecera">
-    <div>
-      <h1>Biodigestor</h1>
-      <p class="sub">Monitoreo en tiempo real</p>
-    </div>
-    <div class="conexion-caja">
-      <span id="conexion" class="conexion" data-nivel="sindato"><i></i><span id="conexion-texto">Conectando</span></span>
-      <span id="ultima">Sin lecturas todavía</span>
-      <span id="sesion" class="sesion"><span id="usuario-nombre"></span><button id="btn-nombre" class="enlace" type="button">Cambiar nombre</button><button id="btn-salir" class="enlace" type="button">Cerrar sesión</button></span>
+<!-- ===================== PÁGINA ===================== -->
+<div id="app" hidden>
+  <header class="barra-sup">
+    <a class="marca" href="#vivo">METABIOL</a>
+    <nav class="menu" aria-label="Secciones">
+      <a href="#vivo" data-vista="vivo">En vivo</a>
+      <a href="#tendencia" data-vista="tendencia">Tendencia</a>
+      <a href="#bitacora" data-vista="bitacora">Bitácora</a>
+      <a href="#seguridad" data-vista="seguridad">Seguridad</a>
+    </nav>
+    <div class="acciones">
+      <span id="conexion" class="conexion" data-nivel="sindato" role="status"><i></i><span id="conexion-texto">Conectando</span></span>
+      <button id="btn-reporte" class="boton-icono" type="button" aria-label="Reporte en Excel" title="Reporte en Excel">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 9h17M3.5 14.5h17M9.5 9v11.5"/></svg>
+      </button>
+      <button class="btn-tema boton-icono" type="button" aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
+        <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/></svg>
+        <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      </button>
+      <div id="sesion" class="cuenta">
+        <button id="btn-cuenta" class="boton-icono" type="button" aria-label="Cuenta" aria-expanded="false" aria-controls="menu-cuenta">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6 18.5c1.5-2.3 3.6-3.4 6-3.4s4.5 1.1 6 3.4"/></svg>
+        </button>
+        <div id="menu-cuenta" class="menu-cuenta" hidden>
+          <p id="usuario-nombre"></p>
+          <small id="usuario-cuenta"></small>
+          <button id="btn-nombre" type="button">Cambiar nombre</button>
+          <button id="btn-salir" type="button">Cerrar sesión</button>
+        </div>
+      </div>
     </div>
   </header>
 
-  <div id="aviso" class="aviso" aria-live="polite" hidden>
-    <button id="aviso-cab" class="aviso-cab" type="button" aria-expanded="false" aria-controls="aviso-lista">
-      <span class="aviso-titulo"></span>
-      <span class="aviso-msg"></span>
-      <span class="aviso-mas"></span>
-      <span class="aviso-flecha" aria-hidden="true"></span>
-    </button>
-    <ul id="aviso-lista" class="aviso-lista" hidden></ul>
+  <div class="zona-aviso">
+    <div id="aviso" class="aviso" aria-live="polite" hidden>
+      <button id="aviso-cab" class="aviso-cab" type="button" aria-expanded="false" aria-controls="aviso-lista">
+        <span class="aviso-titulo"></span>
+        <span class="aviso-msg"></span>
+        <span class="aviso-mas"></span>
+        <span class="aviso-flecha" aria-hidden="true"></span>
+      </button>
+      <ul id="aviso-lista" class="aviso-lista" hidden></ul>
+    </div>
   </div>
 
   <main>
-    <div class="principal">
-
-      <section aria-labelledby="t-esquema">
-        <h2 id="t-esquema">Esquema del sistema</h2>
-        <p class="nota">Toca la lectura de temperatura o de presión para ver su tendencia.</p>
-        <div class="tablero">
-          <div class="lienzo">
-            <svg viewBox="0 0 640 420" role="img" aria-label="Esquema del biodigestor: tolva, bomba, tanque digestor y línea de biogás con sus sensores">
-              <defs>
-                <!-- Da el temblor de trazo de marcador a los dibujos -->
-                <filter id="marcador" x="-5%" y="-5%" width="110%" height="110%">
-                  <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" result="ruido"/>
-                  <feDisplacementMap in="SourceGraphic" in2="ruido" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
-                </filter>
-                <pattern id="rayas" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="7" style="stroke:#2447C4;stroke-width:1.6"/>
-                </pattern>
-              </defs>
-
-              <g class="dibujo" filter="url(#marcador)" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Suelo -->
-                <path d="M16 340H624"/>
-                <path d="M44 340l-9 11M92 340l-9 11M140 340l-9 11M188 340l-9 11M236 340l-9 11M284 340l-9 11M332 340l-9 11M380 340l-9 11M428 340l-9 11M476 340l-9 11M524 340l-9 11M572 340l-9 11" stroke-width="1.6" opacity=".55"/>
-
-                <!-- Base de la tolva -->
-                <rect class="rell" x="66" y="148" width="78" height="192" rx="3"/>
-                <!-- Tolva -->
-                <path class="liq" d="M52 92H158L128 148H82Z"/>
-                <path class="rell" style="fill:none" d="M40 70H170L128 148H82Z"/>
-                <path d="M53 92q8-6 16 0t16 0t16 0t16 0t16 0t16 0" stroke-width="2"/>
-                <!-- Motor y agitador -->
-                <rect class="rell" x="93" y="28" width="24" height="20" rx="3"/>
-                <path d="M105 48V128M88 124H122"/>
-                <!-- Línea de alimentación y bomba -->
-                <path d="M105 148V250H161" stroke-width="3.4"/>
-                <circle class="rell" cx="176" cy="250" r="15"/>
-                <path d="M168 250h16M176 242v16" stroke-width="2"/>
-                <path d="M191 243H290M191 257H290"/>
-                <path d="M236 237v26M243 237v26" stroke-width="2"/>
-
-                <!-- Tanque digestor -->
-                <path class="liq" d="M291 216H439V340H291Z"/>
-                <path class="sed" d="M291 300H439V340H291Z"/>
-                <path d="M290 340V184a14 14 0 0 1 14-14H426a14 14 0 0 1 14 14V340"/>
-                <path d="M291 216q9-6 18 0t18 0t18 0t18 0t18 0t18 0t18 0t18 0" stroke-width="2"/>
-                <!-- Burbujas de gas -->
-                <g class="gas" stroke-width="2.2">
-                  <path d="M318 208q-7-7 0-14t0-14"/>
-                  <path d="M342 208q-7-7 0-14t0-14"/>
-                  <path d="M404 208q-7-7 0-14t0-14"/>
-                </g>
-                <!-- Sonda de temperatura -->
-                <path d="M388 170V236"/><circle class="punto" cx="388" cy="236" r="4.5"/>
-
-                <!-- Línea de biogás -->
-                <path class="gas" d="M365 170V90H606" stroke-width="5.5"/>
-                <path class="gas" d="M596 82L608 90L596 98" stroke-width="3"/>
-                <!-- Manómetro -->
-                <circle class="rell" cx="365" cy="122" r="14"/>
-                <path d="M365 122l7-8" stroke-width="2"/>
-                <!-- Detector de fuga -->
-                <path d="M560 93V98"/>
-                <rect class="rell" x="549" y="98" width="22" height="14" rx="3"/>
-                <path d="M554 105h12" stroke-width="1.8"/>
+    <!-- ---------- En vivo ---------- -->
+    <section id="vista-vivo" class="vista" aria-labelledby="t-vivo">
+      <h1 id="t-vivo" class="titulo">Biodigestor</h1>
+      <p id="ultima" class="linea-mono">Esperando lecturas</p>
+      <div class="esquema">
+        <div class="lienzo">
+          <svg viewBox="0 0 640 420" role="img" aria-label="Esquema del biodigestor: tolva, bomba, tanque digestor y línea de biogás con sus sensores">
+            <defs>
+              <pattern id="rayas" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line class="raya" x1="0" y1="0" x2="0" y2="7"/>
+              </pattern>
+            </defs>
+            <g class="dibujo" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 340H624" pathLength="1"/>
+              <rect class="rell" x="66" y="148" width="78" height="192" rx="2" pathLength="1"/>
+              <path class="liq" d="M52 92H158L128 148H82Z"/>
+              <path class="rell" style="fill:none" d="M40 70H170L128 148H82Z" pathLength="1"/>
+              <rect class="rell" x="93" y="28" width="24" height="20" rx="2" pathLength="1"/>
+              <path d="M105 48V128M88 124H122" pathLength="1"/>
+              <path d="M105 148V250H161" stroke-width="2" pathLength="1"/>
+              <circle class="rell" cx="176" cy="250" r="15" pathLength="1"/>
+              <path d="M168 250h16M176 242v16" pathLength="1"/>
+              <path d="M191 243H290M191 257H290" pathLength="1"/>
+              <path d="M236 237v26M243 237v26" pathLength="1"/>
+              <path class="liq" d="M291 216H439V340H291Z"/>
+              <path class="sed" d="M291 300H439V340H291Z"/>
+              <path d="M290 340V184a14 14 0 0 1 14-14H426a14 14 0 0 1 14 14V340" pathLength="1"/>
+              <g class="gas" stroke-width="1.5" opacity=".7">
+                <path d="M318 208q-7-7 0-14t0-14" pathLength="1"/>
+                <path d="M342 208q-7-7 0-14t0-14" pathLength="1"/>
+                <path d="M404 208q-7-7 0-14t0-14" pathLength="1"/>
               </g>
-
-              <g class="rotulos">
-                <text x="25" y="58">Tolva</text>
-                <text x="176" y="286" text-anchor="middle">Bomba</text>
-                <text x="340" y="278" text-anchor="middle">Biodigestor</text>
-                <text x="606" y="80" text-anchor="end">Salida de biogás</text>
-              </g>
-
-              <g id="lideres" class="lideres"></g>
-            </svg>
-            <div id="tags"></div>
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="t-lecturas">
-        <h2 id="t-lecturas">Lecturas</h2>
-        <div id="filas" class="filas"></div>
-      </section>
-    </div>
-
-    <section class="seccion" aria-labelledby="t-tend">
-      <div class="seccion-cab">
-        <h2 id="t-tend">Tendencia</h2>
-        <div class="controles">
-          <div id="sel-param" class="segmento" role="group" aria-label="Parámetro de la gráfica"></div>
-          <div id="sel-ventana" class="segmento" role="group" aria-label="Ventana de tiempo"></div>
+              <path d="M388 170V236" pathLength="1"/><circle class="punto" cx="388" cy="236" r="3.5"/>
+              <path class="gas" d="M365 170V90H606" stroke-width="2.6" pathLength="1"/>
+              <path class="gas" d="M596 83L607 90L596 97" stroke-width="2" pathLength="1"/>
+              <circle class="rell" cx="365" cy="122" r="14" pathLength="1"/>
+              <path d="M365 122l7-8" pathLength="1"/>
+              <path d="M560 93V98" pathLength="1"/>
+              <rect class="rell" x="549" y="98" width="22" height="14" rx="2" pathLength="1"/>
+            </g>
+            <g class="rotulos">
+              <text x="25" y="58">TOLVA</text>
+              <text x="176" y="286" text-anchor="middle">BOMBA</text>
+              <text x="365" y="362" text-anchor="middle">DIGESTOR</text>
+              <text x="606" y="74" text-anchor="end">BIOGÁS</text>
+            </g>
+            <g id="lideres" class="lideres"></g>
+          </svg>
+          <div id="tags"></div>
         </div>
       </div>
+      <div id="filas" class="tarjetas"></div>
+
+      <section id="demo" class="demo" hidden aria-labelledby="t-demo">
+        <h2 id="t-demo">Prueba de alarmas</h2>
+        <p class="nota">Solo aparece con datos simulados. Sirve para mostrar cómo reacciona la página.</p>
+        <div class="demo-botones">
+          <button class="boton-sec" type="button" aria-pressed="false" data-demo="fuga">Fuga en un sensor de gas</button>
+          <button class="boton-sec" type="button" aria-pressed="false" data-demo="tempAlta">Temperatura alta</button>
+          <button class="boton-sec" type="button" aria-pressed="false" data-demo="presionAlta">Presión alta</button>
+          <button class="boton-sec" type="button" aria-pressed="false" data-demo="sinTemp">Cortar temperatura</button>
+          <button class="boton-sec" type="button" aria-pressed="false" data-demo="placaPresion">Desconectar presión</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- ---------- Tendencia ---------- -->
+    <section id="vista-tendencia" class="vista" aria-labelledby="t-tend" hidden>
+      <h1 id="t-tend" class="titulo-vista">Tendencia</h1>
+      <div class="controles">
+        <div id="sel-param" class="segmento" role="group" aria-label="Parámetro de la gráfica"></div>
+        <div id="sel-ventana" class="segmento" role="group" aria-label="Periodo"></div>
+      </div>
+      <div id="t-stats" class="stats" aria-live="off"></div>
       <div id="grafica" class="grafica">
         <div id="grafica-svg"></div>
         <div id="tooltip" class="tooltip" hidden></div>
@@ -450,12 +642,11 @@
       <p id="leyenda" class="leyenda"></p>
     </section>
 
-    <div class="seccion pie">
-      <section class="bitacora" aria-labelledby="t-bit">
-        <div class="seccion-cab bit-cab">
-          <h2 id="t-bit">Bitácora de eventos</h2>
-          <span id="hist-estado" class="hist-estado" data-nivel="sindato" hidden></span>
-        </div>
+    <!-- ---------- Bitácora ---------- -->
+    <section id="vista-bitacora" class="vista bitacora" aria-labelledby="t-bit" hidden>
+      <h1 id="t-bit" class="titulo-vista">Bitácora</h1>
+      <span id="hist-estado" class="hist-estado" data-nivel="sindato" hidden></span>
+      <div class="bloque">
         <div class="filtros">
           <select id="f-sensor" aria-label="Filtrar por sensor">
             <option value="todos">Todos los sensores</option>
@@ -476,53 +667,59 @@
           <span id="f-conteo" class="conteo"></span>
         </div>
         <ul id="bitacora"></ul>
-        <button id="bit-mas" class="boton-sec mas" type="button" hidden>Mostrar más</button>
-      </section>
+        <button id="bit-mas" class="boton-sec mas" type="button" hidden>Cargar más</button>
+      </div>
+    </section>
 
-      <section aria-labelledby="t-seg">
-        <div class="seccion-cab">
-          <h2 id="t-seg">Seguridad: revisión en sitio</h2>
-          <button id="btn-historial" class="boton-sec" type="button">Historial</button>
+    <!-- ---------- Seguridad ---------- -->
+    <section id="vista-seguridad" class="vista" aria-labelledby="t-seg" hidden>
+      <h1 id="t-seg" class="titulo-vista">Seguridad</h1>
+      <p id="rev-resumen-linea" class="linea-mono"></p>
+      <div class="seg-grid">
+        <div class="seg-col">
+          <h2>Nueva revisión</h2>
+          <p id="rev-solo-ver" class="nota" hidden>Con esta cuenta puedes ver las revisiones, pero solo mantenimiento y docentes pueden registrarlas.</p>
+          <div id="rev-registro">
+            <div class="form-rev">
+              <div class="campo-resp"><span>Responsable</span><b id="rev-resp"></b></div>
+              <label>Tipo de revisión
+                <select id="rev-tipo"></select>
+              </label>
+            </div>
+            <ul id="checklist" class="lista-check"></ul>
+            <div class="fotos">
+              <label class="boton-sec boton-foto">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v12h-17z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                Agregar fotos
+                <input id="rev-fotos" type="file" accept="image/*" multiple hidden>
+              </label>
+              <span id="fotos-conteo" class="fotos-conteo"></span>
+              <div id="fotos-prev" class="fotos-prev"></div>
+            </div>
+            <div class="check-pie">
+              <button id="btn-visita" class="boton" type="button">Registrar revisión</button>
+              <span id="resumen-check"></span>
+            </div>
+            <p id="rev-error" class="rev-error" role="alert" hidden></p>
+          </div>
         </div>
-        <p id="rev-solo-ver" class="nota" hidden>Con esta cuenta puedes ver las revisiones, pero solo mantenimiento y docentes pueden registrarlas.</p>
-        <div id="rev-registro">
-        <ul id="checklist" class="lista-check"></ul>
-        <div class="form-rev">
-          <div class="campo-resp"><span>Responsable</span><b id="rev-resp"></b></div>
-          <label>Tipo de revisión
-            <select id="rev-tipo"></select>
-          </label>
+        <div class="seg-col historia">
+          <h2>Historial</h2>
+          <ul id="rev-recientes" class="rev-recientes"></ul>
+          <button id="btn-historial" class="boton-sec" type="button">Ver historial completo</button>
+          <p id="rev-nota" class="nota" style="margin-top:16px">Las revisiones y sus fotos se guardan en el servidor y las ve todo el equipo. Se necesita al menos una foto para registrar.</p>
         </div>
-        <div class="fotos">
-          <label class="boton-sec boton-foto">Agregar fotos
-            <input id="rev-fotos" type="file" accept="image/*" multiple hidden>
-          </label>
-          <span id="fotos-conteo" class="fotos-conteo"></span>
-          <div id="fotos-prev" class="fotos-prev"></div>
-        </div>
-        <div class="check-pie">
-          <button id="btn-visita" class="boton" type="button">Registrar revisión</button>
-          <span id="resumen-check"></span>
-        </div>
-        <p id="rev-error" class="rev-error" role="alert" hidden></p>
-        </div>
-        <dl id="rev-ultimas" class="rev-ultimas"></dl>
-        <p id="rev-nota" class="nota">Las revisiones y sus fotos se guardan en el servidor y las ve todo el equipo. Se necesita al menos una foto para registrar.</p>
-      </section>
-    </div>
-
-    <section id="demo" class="seccion demo" hidden aria-labelledby="t-demo">
-      <h2 id="t-demo">Prueba de alarmas</h2>
-      <p class="nota">Solo aparece con datos simulados. Sirve para mostrar cómo reacciona la página.</p>
-      <div class="demo-botones">
-        <button class="boton-sec" type="button" aria-pressed="false" data-demo="fuga">Simular fuga en un sensor de gas</button>
-        <button class="boton-sec" type="button" aria-pressed="false" data-demo="tempAlta">Temperatura alta</button>
-        <button class="boton-sec" type="button" aria-pressed="false" data-demo="presionAlta">Presión alta</button>
-        <button class="boton-sec" type="button" aria-pressed="false" data-demo="sinTemp">Cortar señal de temperatura</button>
-        <button class="boton-sec" type="button" aria-pressed="false" data-demo="placaPresion">Desconectar placa de presión</button>
       </div>
     </section>
   </main>
+
+  <!-- Barra inferior (solo en celular) -->
+  <nav class="barra-inf" aria-label="Secciones">
+    <a href="#vivo" data-vista="vivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4l2.5-6 4 12 2.5-6h6"/></svg>En vivo</a>
+    <a href="#tendencia" data-vista="tendencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5v17h17"/><path d="M7 15l4-4 3 3 5-6"/></svg>Tendencia</a>
+    <a href="#bitacora" data-vista="bitacora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><circle cx="4.5" cy="6.5" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17.5" r="1"/></svg>Bitácora</a>
+    <a href="#seguridad" data-vista="seguridad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></svg>Seguridad</a>
+  </nav>
 </div>
 
 <dialog id="dlg-nombre" class="dlg-form" aria-labelledby="t-nombre">
@@ -554,6 +751,64 @@
     <button id="dlg-cerrar" class="dlg-cerrar" type="button" aria-label="Cerrar">×</button>
   </div>
   <div id="hist-lista" class="dlg-cuerpo"></div>
+</dialog>
+
+<dialog id="dlg-reporte" class="dlg-reporte" aria-labelledby="t-reporte">
+  <div class="dlg-cab">
+    <h2 id="t-reporte">Reporte en Excel</h2>
+    <button id="rep-cerrar" class="dlg-cerrar" type="button" aria-label="Cerrar">×</button>
+  </div>
+  <form id="form-reporte" class="dlg-cuerpo rep" novalidate>
+    <fieldset class="rep-grupo">
+      <legend>Periodo</legend>
+      <div id="rep-rapidos" class="segmento" role="group" aria-label="Periodos rápidos">
+        <button type="button" data-dias="1" aria-pressed="false">Últimas 24 h</button>
+        <button type="button" data-dias="7" aria-pressed="true">7 días</button>
+        <button type="button" data-dias="30" aria-pressed="false">30 días</button>
+      </div>
+      <div class="rep-fechas">
+        <label>Desde <input id="rep-desde" type="date" required></label>
+        <label>Hasta <input id="rep-hasta" type="date" required></label>
+      </div>
+      <p id="rep-periodo" class="rep-ayuda"></p>
+    </fieldset>
+
+    <fieldset class="rep-grupo">
+      <legend>Datos a incluir</legend>
+      <div class="rep-checks">
+        <label><input type="checkbox" name="rep-datos" value="temperatura" checked><span>Temperatura<small>°C y su estado</small></span></label>
+        <label><input type="checkbox" name="rep-datos" value="presion" checked><span>Presión<small>PSI, kPa y voltaje del sensor</small></span></label>
+        <label><input type="checkbox" name="rep-datos" value="gas" checked><span>Sensores de gas<small>Lectura y fuga de cada MQ-4</small></span></label>
+        <label><input type="checkbox" name="rep-datos" value="eventos" checked><span>Alertas y conexiones<small>Avisos de las placas y desconexiones</small></span></label>
+        <label><input type="checkbox" name="rep-datos" value="revisiones" checked><span>Revisiones de seguridad<small>Responsable, tipo y puntos revisados</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="rep-grupo">
+      <legend>Detalle de las lecturas</legend>
+      <label class="rep-detalle-et">Cada fila del Excel será…
+        <select id="rep-detalle">
+          <option value="0">Cada lectura guardada (≈ 1 por minuto por placa)</option>
+          <option value="900">Promedio cada 15 minutos</option>
+          <option value="3600">Promedio por hora</option>
+          <option value="86400">Promedio por día</option>
+        </select>
+      </label>
+      <label class="rep-resumen"><input id="rep-resumen" type="checkbox" checked><span>Agregar la pestaña «Resumen»: mínimos, máximos y promedios del periodo y de cada día, y conteo de alertas</span></label>
+    </fieldset>
+
+    <div id="rep-estimacion" class="rep-estimacion" data-nivel="info" aria-live="polite"></div>
+    <div id="rep-progreso" class="rep-progreso" hidden>
+      <div class="rep-barra"><span></span></div>
+      <p id="rep-progreso-txt"></p>
+    </div>
+    <p id="rep-error" class="rev-error" role="alert" hidden></p>
+    <div class="dlg-botones">
+      <button id="rep-descargar" class="boton" type="submit">Descargar Excel</button>
+      <button id="rep-cancelar" class="boton-sec" type="button">Cerrar</button>
+    </div>
+    <p class="nota rep-nota">Las fechas y horas están en la hora de este dispositivo. El archivo se arma en tu navegador y no se guarda en el servidor.</p>
+  </form>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
@@ -668,9 +923,128 @@ const LOCALE = 'es-MX';
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const almacen = {   // localStorage con protección: si no está disponible, la página sigue funcionando
   leer(clave, porDefecto) { try { const v = localStorage.getItem(clave); return v ? JSON.parse(v) : porDefecto; } catch (e) { return porDefecto; } },
-  escribir(clave, valor) { try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch (e) { return false; } }
+  escribir(clave, valor) { try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch (e) { return false; } },
+  borrar(clave) { try { localStorage.removeItem(clave); } catch (e) { /* sin almacenamiento */ } }
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtNum = n => Math.round(n).toLocaleString(LOCALE);
+
+/* ---------- Animaciones suaves (se apagan si el sistema pide "reducir movimiento") ---------- */
+const mqMovimiento = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const sinMovimiento = () => Boolean(mqMovimiento && mqMovimiento.matches) || document.hidden;
+
+/* Destello breve al cambiar un texto (estado, "Sin fuga" -> "Fuga detectada"…) */
+function destello(el) {
+  if (sinMovimiento() || !el.animate) return;
+  el.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+}
+function ponerTexto(el, texto) {
+  if (el.textContent === texto) return;
+  const habia = el.textContent !== '';
+  el.textContent = texto;
+  if (habia) destello(el);
+}
+/* Valores numéricos: cuentan suavemente del valor anterior al nuevo (24.3 -> 24.8 °C) */
+function ponerValor(el, texto) {
+  if (el._objetivo === texto) return;
+  const antes = el._objetivo;
+  el._objetivo = texto;
+  cancelAnimationFrame(el._raf);
+  const a = antes ? /^-?\d+(?:\.\d+)?/.exec(antes) : null;
+  const b = /^(-?\d+)(?:\.(\d+))?(.*)$/.exec(texto);
+  if (!a || !b || sinMovimiento()) {
+    el.textContent = texto;
+    if (antes && antes !== '—') destello(el);
+    else if (antes === '—' && b) destello(el);
+    return;
+  }
+  const v0 = parseFloat(a[0]), v1 = parseFloat(texto), dec = (b[2] || '').length, resto = b[3];
+  if (v0 === v1 || Math.abs(v1 - v0) > 1000) { el.textContent = texto; return; }
+  const t0 = performance.now(), dur = 550;
+  const paso = ahora => {
+    const k = Math.min(1, (ahora - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = k < 1 ? (v0 + (v1 - v0) * e).toFixed(dec) + resto : texto;
+    if (k < 1) el._raf = requestAnimationFrame(paso);
+  };
+  el._raf = requestAnimationFrame(paso);
+}
+/* Al entrar a la página: las secciones aparecen en cascada */
+let yaTrazado = false;
+function animarEntrada(vista) {
+  if (sinMovimiento()) return;
+  const actual = vista || vistaActual || 'vivo';
+  const contenido = [...$('#vista-' + actual).children].filter(el => !el.hidden);
+  const piezas = vista ? contenido : [$('.barra-sup'), $('.zona-aviso'), ...contenido];
+  piezas.forEach((el, i) => {
+    el.style.animationDelay = (i * (vista ? 50 : 70)) + 'ms';
+    el.classList.remove('entra'); void el.offsetWidth;
+    el.classList.add('entra');
+    el.addEventListener('animationend', function fin(ev) {
+      if (ev.target !== el) return;
+      el.classList.remove('entra'); el.style.animationDelay = '';
+      el.removeEventListener('animationend', fin);
+    });
+  });
+  // La primera vez, las líneas del esquema "se dibujan" solas
+  if (actual === 'vivo' && !yaTrazado) {
+    yaTrazado = true;
+    const l = $('.lienzo');
+    l.classList.add('trazando');
+    setTimeout(() => l.classList.remove('trazando'), 2400);
+  }
+}
+/* Carga una librería solo cuando se necesita (por ejemplo, la de Excel) */
+const scriptsCargados = {};
+function cargarScript(url) {
+  if (!scriptsCargados[url]) {
+    scriptsCargados[url] = new Promise((ok, mal) => {
+      const s = document.createElement('script');
+      s.src = url; s.async = true;
+      s.onload = () => ok();
+      s.onerror = () => { delete scriptsCargados[url]; mal(new Error('No se pudo cargar ' + url)); };
+      document.head.appendChild(s);
+    });
+  }
+  return scriptsCargados[url];
+}
+
+/* ---------- Tema claro / oscuro ----------
+   Arranca según el sistema (lo decide el script del <head>). El botón cambia el tema y
+   lo recuerda en este dispositivo; si después el sistema cambia de tema, se vuelve a seguirlo. */
+const CLAVE_TEMA = 'biodigestor.tema';
+const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const temaSistema = () => (mqOscuro && mqOscuro.matches ? 'oscuro' : 'claro');
+const temaActual = () => (document.documentElement.dataset.tema === 'oscuro' ? 'oscuro' : 'claro');
+let temaTimer = null;
+function aplicarTema(tema, animar) {
+  const raiz = document.documentElement;
+  if (animar && !sinMovimiento()) {
+    raiz.classList.add('cambiando-tema');
+    clearTimeout(temaTimer);
+    temaTimer = setTimeout(() => raiz.classList.remove('cambiando-tema'), 450);
+  }
+  raiz.dataset.tema = tema;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(raiz).getPropertyValue('--pizarron').trim();
+  const oscuro = tema === 'oscuro', txt = oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+  document.querySelectorAll('.btn-tema').forEach(b => {
+    b.setAttribute('aria-pressed', String(oscuro));
+    b.setAttribute('aria-label', txt);
+    b.title = txt;
+  });
+}
+function iniciarTema() {
+  aplicarTema(temaActual(), false);
+  document.querySelectorAll('.btn-tema').forEach(b => b.addEventListener('click', () => {
+    const nuevo = temaActual() === 'oscuro' ? 'claro' : 'oscuro';
+    if (nuevo === temaSistema()) almacen.borrar(CLAVE_TEMA);           // igual que el sistema: modo automático
+    else almacen.escribir(CLAVE_TEMA, { tema: nuevo, sistema: temaSistema() });
+    aplicarTema(nuevo, true);
+  }));
+  if (mqOscuro && mqOscuro.addEventListener) {
+    mqOscuro.addEventListener('change', () => { almacen.borrar(CLAVE_TEMA); aplicarTema(temaSistema(), true); });
+  }
+}
 
 const fmtHora  = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const fmtHM    = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -803,7 +1177,7 @@ function evaluar(p, ahora) {
     if (!gasVivo(ahora)) return { nivel: 'sindato', etiqueta: 'Sin dato', valor: '—', unidad: '', pct: null, ts: gas.ts, clave: 'sindato' };
     const con = sensoresConFuga();
     return con.length
-      ? { nivel: 'critico', etiqueta: con.length === 1 ? '1 sensor con fuga' : `${con.length} sensores con fuga`, valor: 'Fuga detectada', unidad: '', pct: null, ts: gas.ts, clave: 'critico' }
+      ? { nivel: 'critico', etiqueta: con.length === 1 ? '1 sensor con fuga' : `${con.length} sensores con fuga`, valor: `Fuga (${con.map(n => (/pin\s*(\d+)/i.exec(n) || [])[1] || n).join(', ')})`, unidad: '', pct: null, ts: gas.ts, clave: 'critico' }
       : { nivel: 'ok', etiqueta: 'Todos sin fuga', valor: 'Sin fuga', unidad: '', pct: null, ts: gas.ts, clave: 'ok' };
   }
   const l = lecturas[p.id];
@@ -835,7 +1209,7 @@ function construirTags() {
     el.innerHTML = `<span class="tag-texto"><span class="tag-etq">${p.corto}</span><span class="tag-val">—</span></span>`;
     if (p.tipo === 'numero') {
       el.style.cursor = 'pointer';
-      el.addEventListener('click', () => seleccionar(p.id));
+      el.addEventListener('click', () => { seleccionar(p.id); irA('tendencia'); });
     }
     cont.appendChild(el);
     tags[p.id] = { el, val: $('.tag-val', el) };
@@ -848,14 +1222,14 @@ function construirFilas() {
   for (const p of PARAMETROS) {
     const esNum = p.tipo === 'numero';
     const el = document.createElement(esNum ? 'button' : 'div');
-    el.className = 'fila';
+    el.className = 'tarjeta';
     el.dataset.id = p.id;
     el.dataset.tipo = p.tipo;
     el.dataset.nivel = 'sindato';
     if (esNum) {
       el.type = 'button';
-      el.setAttribute('aria-pressed', 'false');
-      el.addEventListener('click', () => seleccionar(p.id));
+      el.title = 'Ver tendencia';
+      el.addEventListener('click', () => { seleccionar(p.id); irA('tendencia'); });
     }
     let extra = '';
     if (esNum) {
@@ -866,13 +1240,12 @@ function construirFilas() {
           `<span class="z-ok" style="left:${pct(p.normal[0])}%;width:${pct(p.normal[1]) - pct(p.normal[0])}%"></span>` +
           `<span class="aguja" hidden></span>` +
         `</span>` +
-        `<span class="extremos" aria-hidden="true"><span>${e0}</span><span>${e1}</span></span>`;
+        `<span class="t-pie"><span class="edad"></span><span>Normal ${p.normal[0]}–${p.normal[1]} ${p.unidad}</span></span>`;
     } else {
-      extra = `<div class="gas-lista" role="list" aria-label="Sensores de gas"></div>`;
+      extra = `<div class="gas-lista" role="list" aria-label="Sensores de gas"></div><span class="t-pie"><span class="edad"></span></span>`;
     }
     el.innerHTML =
-      `<span class="barra"></span>` +
-      `<span class="nombre">${p.nombre}<span class="linea-estado"><span class="estado"></span><span class="edad"></span></span></span>` +
+      `<span class="t-cab"><span class="t-nombre">${p.corto}</span><span class="estado"></span></span>` +
       `<span class="valor"><b>—</b><i></i></span>` + extra;
     cont.appendChild(el);
     filas[p.id] = {
@@ -890,7 +1263,7 @@ function pintarGas(ahora) {
     const el = document.createElement('div');
     el.className = 'gas-sensor';
     el.setAttribute('role', 'listitem');
-    el.innerHTML = '<span class="gs-nombre"></span><span class="gs-estado"></span><span class="gs-lect"></span>';
+    el.innerHTML = '<span class="gs-nombre"></span><span class="gs-lect"></span><span class="gs-estado"></span>';
     cont.appendChild(el);
     tarjetasGas.push({ el, nombre: $('.gs-nombre', el), estado: $('.gs-estado', el), lect: $('.gs-lect', el) });
   }
@@ -900,8 +1273,8 @@ function pintarGas(ahora) {
     const nivel = !tiene ? 'sindato' : (gas.sensores[i] ? 'critico' : 'ok');
     if (t.el.dataset.nivel !== nivel) t.el.dataset.nivel = nivel;
     t.nombre.textContent = nombreGas(i);
-    t.estado.textContent = nivel === 'sindato' ? 'Sin dato' : (nivel === 'critico' ? 'Fuga detectada' : 'Sin fuga');
-    t.lect.textContent = tiene && Number.isFinite(gas.lecturas[i]) ? `Lectura ${gas.lecturas[i]}` : '';
+    ponerTexto(t.estado, nivel === 'sindato' ? 'Sin dato' : (nivel === 'critico' ? 'Fuga detectada' : 'Sin fuga'));
+    t.lect.textContent = tiene && Number.isFinite(gas.lecturas[i]) ? `Lectura ${gas.lecturas[i]}` : '—';
   });
 }
 
@@ -1106,7 +1479,6 @@ function seleccionar(id) {
   seleccion = id;
   for (const p of PARAMETROS) {
     if (p.tipo !== 'numero') continue;
-    filas[p.id].el.setAttribute('aria-pressed', String(p.id === id));
     tags[p.id].el.classList.toggle('sel', p.id === id);
   }
   $('#sel-param').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
@@ -1120,11 +1492,11 @@ function seleccionar(id) {
   if (amin > p.escala[0]) rojo.push(`menos de ${amin}${u}`);
   if (amax < p.escala[1]) rojo.push(`más de ${amax}${u}`);
   $('#leyenda').textContent =
-    `Zona verde: normal (${nmin} a ${nmax}${u}). ` +
-    (ambar.length ? `Zona ámbar: alerta (${ambar.join(' y ')}). ` : '') +
-    (rojo.length ? `Zona roja: crítico (${rojo.join(' o ')}). ` : '') +
-    `Pasa el puntero o toca la línea para ver cada lectura.` +
-    (SRV ? ' En 1 h, 24 h y 7 días se muestran promedios guardados en el servidor.' : '');
+    `Verde: normal ${nmin}–${nmax}${u}` +
+    (ambar.length ? ` · Ámbar: alerta ${ambar.join(' y ')}` : '') +
+    (rojo.length ? ` · Rojo: crítico ${rojo.join(' o ')}` : '') +
+    ` · Toca la línea para ver cada lectura` +
+    (SRV ? ' · 1 h, 24 h y 7 días: promedios del servidor' : '');
   dibujarGrafica();
 }
 
@@ -1135,10 +1507,25 @@ function pasoBonito(bruto) {
 }
 const RANGO = { ok: 0, alerta: 1, critico: 2 };
 
+let statsPrevio = '';
+function pintarStats(p, puntos) {
+  const ev = evaluar(p, Date.now());
+  let mn = Infinity, mx = -Infinity;
+  for (const q of puntos) {
+    mn = Math.min(mn, q.min !== undefined ? q.min : q.v);
+    mx = Math.max(mx, q.max !== undefined ? q.max : q.v);
+  }
+  const f = v => (Number.isFinite(v) ? v.toFixed(p.dec) : '—');
+  const html = `<span>Ahora<b>${ev.nivel === 'sindato' ? '—' : `${ev.valor} ${p.unidad}`}</b></span>` +
+    `<span>Mín<b>${f(mn)}</b></span><span>Máx<b>${f(mx)}</b></span>`;
+  if (html !== statsPrevio) { statsPrevio = html; $('#t-stats').innerHTML = html; }
+}
+
 function dibujarGrafica() {
+  if ($('#vista-tendencia').hidden) return;
   const p = PARAMETROS.find(x => x.id === seleccion);
   const cont = $('#grafica-svg'), tip = $('#tooltip');
-  const W = cont.clientWidth || 600, H = W < 480 ? 250 : 300;
+  const W = cont.clientWidth || 600, H = W < 480 ? 250 : 320;
   const m = { i: 46, d: 16, s: 12, b: 30 };
   const pw = W - m.i - m.d, ph = H - m.s - m.b;
   const [ymin, ymax] = p.escala;
@@ -1199,6 +1586,7 @@ function dibujarGrafica() {
     puntos = historial[p.id].filter(q => q.t >= t0);
     hueco = 90000;   // más de 1.5 min sin datos = línea cortada
   }
+  pintarStats(p, puntos);
   let resaltado = null;
   if (!puntos.length) {
     const msg = serie && serie.cargando ? 'Cargando historial…' : (serie && serie.error ? 'No se pudo cargar el historial' : 'Sin datos en esta ventana');
@@ -1250,7 +1638,7 @@ function dibujarGrafica() {
     `<div class="tt-valor">${resaltado.v.toFixed(p.dec)} <span>${p.unidad}</span></div>` + extra +
     `<div class="tt-estado" data-nivel="${c.nivel}">${largo ? 'Promedio: ' : ''}${c.etiqueta}</div>` + aviso;
   tip.hidden = false;
-  const off = 8;   // padding del contenedor
+  const off = 0;   // el contenedor no tiene relleno
   const px = X(resaltado.t) + off, py = Y(resaltado.v) + off;
   const tw = tip.offsetWidth, th = tip.offsetHeight, cw = $('#grafica').clientWidth;
   let left = px + 14;
@@ -1433,10 +1821,11 @@ function actualizarAviso(items) {
   if (!items.length) { aviso.hidden = true; return; }
   const crit = items.filter(i => i.nivel === 'critico').length, varios = items.length > 1;
   aviso.dataset.nivel = crit ? 'critico' : 'alerta';
-  $('.aviso-titulo', aviso).textContent = crit ? 'Atención inmediata.' : 'Revisar.';
+  $('.aviso-titulo', aviso).textContent = crit ? 'Atención inmediata' : 'Revisar';
   $('.aviso-msg', aviso).textContent = items[0].texto;
   const resto = items.length - 1;
-  $('.aviso-mas', aviso).textContent = varios ? (avisoAbierto ? 'Ocultar' : `+${resto} ${resto === 1 ? 'aviso' : 'avisos'} más`) : '';
+  $('.aviso-mas', aviso).textContent = varios ? (avisoAbierto ? 'Ocultar' : `+${resto}`) : '';
+  $('.aviso-mas', aviso).setAttribute('aria-label', varios ? (avisoAbierto ? 'Ocultar avisos' : `${resto} ${resto === 1 ? 'aviso' : 'avisos'} más`) : '');
   $('.aviso-flecha', aviso).hidden = !varios;
   cab.disabled = !varios;
   cab.setAttribute('aria-expanded', String(varios && avisoAbierto));
@@ -1466,16 +1855,16 @@ function actualizar() {
     const f = filas[p.id], t = tags[p.id];
 
     f.el.dataset.nivel = ev.nivel;
-    f.estado.textContent = ev.etiqueta;
+    ponerTexto(f.estado, ev.etiqueta);
     f.edad.textContent = ev.ts ? edad(ahora - ev.ts) : 'sin lecturas';
-    f.val.textContent = ev.valor;
+    ponerValor(f.val, ev.valor);
     f.uni.textContent = ev.unidad;
     if (f.aguja) {
       f.aguja.hidden = ev.pct === null;
       if (ev.pct !== null) f.aguja.style.left = (ev.pct * 100) + '%';
     }
     if (t.el.dataset.nivel !== ev.nivel) t.el.dataset.nivel = ev.nivel;
-    t.val.textContent = ev.valor + (ev.unidad ? ' ' + ev.unidad : '');
+    ponerValor(t.val, ev.valor + (ev.unidad ? ' ' + ev.unidad : ''));
 
     // Bitácora: cambios de estado. Para el gas, las fugas se anotan por sensor (aplicarGas);
     // aquí solo se anota cuando el detector pierde o recupera la señal.
@@ -1496,7 +1885,9 @@ function actualizar() {
   muestrearLecturas(ahora);
 
   document.title = (sensoresConFuga().length && gasVivo(ahora) ? '(!) ' : '') + 'Biodigestor: monitoreo en tiempo real';
-  $('#ultima').textContent = ultimaLectura ? `Última lectura: ${fmtLarga(ultimaLectura)}, ${fmtHora(ultimaLectura)}` : 'Sin lecturas todavía';
+  const reciente = ultimaLectura && ahora - ultimaLectura < CONFIG.sinDatoMs;
+  $('#ultima').textContent = !ultimaLectura ? 'Esperando lecturas'
+    : (reciente ? `En vivo · ${fmtHora(ultimaLectura)}` : `Última lectura · ${fmtLarga(ultimaLectura)}, ${fmtHora(ultimaLectura)}`);
   pintarUltimasRevisiones();
   dibujarGrafica();
 }
@@ -1591,10 +1982,21 @@ function pintarResumenCheck() {
 let ultimasClave = '';
 function pintarUltimasRevisiones() {
   const m = ultimaRevision('mensual'), r = ultimaRevision('rutinaria');
-  const txt = x => x ? `${fmtCorta(x.t)} ${new Date(x.t).getFullYear()}, ${fmtHM(x.t)} · ${esc(x.responsable)} (${hace(x.t)})`
-                     : (revisionesCargadas ? 'Ninguna registrada' : 'Cargando…');
-  const html = `<dt>Última mensual</dt><dd>${txt(m)}</dd><dt>Última rutinaria</dt><dd>${txt(r)}</dd>`;
-  if (html !== ultimasClave) { ultimasClave = html; $('#rev-ultimas').innerHTML = html; }
+  const cuando = x => (x ? hace(x.t) : (revisionesCargadas ? 'ninguna' : '…'));
+  const linea = `Última rutinaria: ${cuando(r)} · Última mensual: ${cuando(m)}`;
+  const recientes = [...revisiones].sort((a, b) => b.t - a.t).slice(0, 5).map(x => {
+    const conocidos = x.items.filter(i => i.ok !== null), ok = conocidos.filter(i => i.ok).length;
+    const nivel = !conocidos.length ? 'sindato' : (ok === x.items.length ? 'ok' : 'alerta');
+    const tipo = x.tipo === 'mensual' ? 'Mensual' : (x.tipo === 'rutinaria' ? 'Rutinaria' : x.tipo);
+    return `<li><span class="n">#${x.n}</span><span>${tipo} · ${esc(x.responsable)}<small>${fmtCorta(x.t)} ${new Date(x.t).getFullYear()}, ${fmtHM(x.t)}</small></span>` +
+      `<span class="p" data-nivel="${nivel}">${conocidos.length ? `${ok}/${x.items.length}` : '—'}</span></li>`;
+  }).join('') || `<li><span></span><span>${revisionesCargadas ? 'Todavía no hay revisiones registradas.' : 'Cargando revisiones…'}</span><span></span></li>`;
+  const html = linea + '|' + recientes;
+  if (html !== ultimasClave) {
+    ultimasClave = html;
+    $('#rev-resumen-linea').textContent = linea;
+    $('#rev-recientes').innerHTML = recientes;
+  }
 }
 
 /* ---------- Fotos: se reducen a 1600 px y JPEG antes de subirlas ---------- */
@@ -1765,6 +2167,630 @@ async function cargarFotosRevision(det) {
 }
 
 /* ==================================================================
+   12b. REPORTE EN EXCEL
+   Descarga del servidor las lecturas, eventos y revisiones del periodo
+   elegido y arma un .xlsx en el navegador (librería ExcelJS, que se
+   carga solo al abrir esta ventana). Disponible para las tres cuentas.
+   ================================================================== */
+const URL_EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const REPORTE = {
+  lecturasPorMinuto: 1,   // EMQX guarda ~1 lectura por minuto por placa (regla 3)
+  avisoFilas: 50000,      // más lecturas que esto: advertencia (≈ 11 días con las 3 placas)
+  avisoFuerte: 200000,    // más que esto: advertencia fuerte (≈ 46 días con las 3 placas)
+  maxFilasHoja: 1048575,  // límite de Excel por pestaña (sin contar el encabezado)
+  bytesPorLectura: 40,    // tamaño aproximado de cada lectura al descargarla (el servidor la manda comprimida)
+  pagina: 1000            // filas por consulta (máximo de Supabase)
+};
+const DIA = 86400000;
+const PLACAS_LECTURA = ['temperatura', 'presion', 'gas'];
+const NOMBRE_PLACA_REP = { temperatura: 'temperatura', presion: 'presión', gas: 'gas' };
+const DETALLES = { 0: 'cada lectura guardada', 900: 'promedios cada 15 minutos', 3600: 'promedios por hora', 86400: 'promedios por día' };
+const rep = { dias: 7, ocupado: false, cancelar: false, conteo: null, conteoClave: '', conteoTimer: null };
+
+const fechaInput = t => new Date(t).toLocaleDateString('sv-SE');             // AAAA-MM-DD, hora local
+const desdeInput = v => { const [a, m, d] = v.split('-').map(Number); return new Date(a, m - 1, d).getTime(); };
+const numOnull = x => (x === null || x === undefined || x === '' || typeof x === 'object' || !Number.isFinite(Number(x)) ? null : Number(x));
+const datosElegidos = () => [...document.querySelectorAll('input[name="rep-datos"]:checked')].map(c => c.value);
+
+/* Periodo elegido: botón rápido (horas exactas hasta ahora) o fechas (días completos) */
+function rangoReporte() {
+  const ahora = Date.now();
+  if (rep.dias) return { desde: ahora - rep.dias * DIA, hasta: ahora };
+  const d = $('#rep-desde').value, h = $('#rep-hasta').value;
+  if (!d || !h) return { error: 'Escribe las dos fechas del periodo.' };
+  const desde = desdeInput(d), fin = new Date(desdeInput(h));
+  fin.setDate(fin.getDate() + 1);                                            // "Hasta" incluye ese día completo
+  const hasta = Math.min(ahora, fin.getTime());
+  if (desde >= ahora) return { error: 'La fecha "Desde" no puede ser posterior a hoy.' };
+  if (desde >= hasta) return { error: 'La fecha "Desde" debe ser anterior o igual a "Hasta".' };
+  return { desde, hasta };
+}
+
+function duracionTexto(seg) {
+  if (seg < 15) return 'unos segundos';
+  if (seg < 60) return 'menos de 1 minuto';
+  const m = Math.round(seg / 60);
+  return m <= 1 ? 'alrededor de 1 minuto' : `alrededor de ${m} minutos`;
+}
+
+/* Cantidad de lecturas: primero un cálculo rápido (1 por minuto por placa) y luego la cifra exacta del servidor */
+function estimacionLocal(r, placas) {
+  const minutos = Math.max(0, (r.hasta - r.desde) / 60000) * REPORTE.lecturasPorMinuto;
+  const porPlaca = {};
+  placas.forEach(p => { porPlaca[p] = Math.round(minutos); });
+  return porPlaca;
+}
+async function contarLecturas(r, placas) {
+  if (!SRV) return estimacionLocal(r, placas);   // modo simulado: se generan 1 por minuto
+  const a = new Date(r.desde).toISOString(), b = new Date(r.hasta).toISOString();
+  const res = await Promise.all(placas.map(p => sb.from('lecturas').select('id', { count: 'exact', head: true })
+    .eq('dispositivo', p).gte('recibido', a).lt('recibido', b)));
+  const porPlaca = {};
+  res.forEach((x, i) => { if (x.error || typeof x.count !== 'number') throw new Error('conteo'); porPlaca[placas[i]] = x.count; });
+  return porPlaca;
+}
+
+function pintarEstimacion() {
+  const caja = $('#rep-estimacion'), boton = $('#rep-descargar');
+  const r = rangoReporte(), datos = datosElegidos(), detalle = Number($('#rep-detalle').value);
+  const placas = datos.filter(d => PLACAS_LECTURA.includes(d));
+  const poner = (nivel, html, bloquear) => { caja.dataset.nivel = nivel; caja.innerHTML = html; boton.disabled = Boolean(bloquear) || rep.ocupado; };
+
+  if (r.error) { $('#rep-periodo').textContent = ''; return poner('critico', `<p>${r.error}</p>`, true); }
+  const dias = (r.hasta - r.desde) / DIA;
+  $('#rep-periodo').textContent = `Del ${fmtLarga(r.desde)}, ${fmtHM(r.desde)} al ${fmtLarga(r.hasta)}, ${fmtHM(r.hasta)}` +
+    ` (${dias < 1.5 ? `${Math.round(dias * 24)} horas` : `${Math.round(dias)} días`}).`;
+  if (!datos.length) return poner('critico', '<p>Elige al menos un tipo de datos para el reporte.</p>', true);
+  if (!placas.length) return poner('ok', '<p>Solo alertas y revisiones: el archivo será ligero.</p>');
+
+  // Cifra exacta si ya llegó la de este periodo; si no, cálculo aproximado y se pide al servidor
+  const clave = `${Math.floor(r.desde / 60000)}|${Math.floor(r.hasta / 60000)}|${placas.join(',')}`;
+  const exacto = rep.conteo && rep.conteoClave === clave;
+  const porPlaca = exacto ? rep.conteo : estimacionLocal(r, placas);
+  if (!exacto) programarConteo(r, placas, clave);
+  const total = placas.reduce((s, p) => s + porPlaca[p], 0);
+  const aprox = exacto ? '' : '≈ ';
+
+  const detallePlacas = placas.map(p => `${NOMBRE_PLACA_REP[p]} ${fmtNum(porPlaca[p])}`).join(' · ');
+  let html = `<p><b>${aprox}${fmtNum(total)} ${total === 1 ? 'lectura' : 'lecturas'}</b> en el periodo` +
+    (placas.length > 1 ? ` (${detallePlacas})` : '') + (exacto ? '.' : '. Calculando la cifra exacta…') + '</p>';
+  if (detalle) {
+    const cubetas = Math.ceil((r.hasta - r.desde) / (detalle * 1000));
+    const filas = Math.min(total, cubetas * placas.length);
+    html += `<p>El Excel tendrá unas ${fmtNum(filas)} filas de ${DETALLES[detalle]}.</p>`;
+  }
+  if (total === 0 && exacto) return poner('alerta', '<p><b>No hay lecturas guardadas en este periodo.</b> El reporte saldría vacío para los sensores; prueba con otras fechas.</p>');
+
+  const mb = total * REPORTE.bytesPorLectura / 1e6, seg = Math.ceil(total / REPORTE.pagina) * 0.6;
+  const maxHoja = Math.max(...placas.map(p => porPlaca[p]));
+  if (!detalle && maxHoja > REPORTE.maxFilasHoja) {
+    return poner('critico', html + `<p><b>Demasiadas filas para Excel.</b> Una pestaña admite como máximo ${fmtNum(REPORTE.maxFilasHoja + 1)} filas. Elige un promedio o un periodo más corto.</p>`, true);
+  }
+  if (total > REPORTE.avisoFilas) {
+    const fuerte = total > REPORTE.avisoFuerte;
+    html += `<p><b>${fuerte ? 'Reporte muy grande.' : 'Reporte grande.'}</b> La descarga puede tardar ${duracionTexto(seg)} y usar cerca de ${mb < 1 ? 'menos de 1' : Math.round(mb)} MB de datos (ojo si estás con datos móviles).` +
+      (detalle ? ' El archivo quedará ligero, pero para calcular los promedios la página tiene que descargar todas las lecturas.'
+               : ' Si solo necesitas ver tendencias, elige «Promedio por hora»: el archivo queda mucho más ligero y fácil de graficar.') + '</p>';
+    return poner(fuerte ? 'critico' : 'alerta', html);
+  }
+  html += `<p>Descarga estimada: ${duracionTexto(seg)}.</p>`;
+  poner('ok', html);
+}
+
+function programarConteo(r, placas, clave) {
+  clearTimeout(rep.conteoTimer);
+  rep.conteoTimer = setTimeout(async () => {
+    try {
+      const c = await contarLecturas(r, placas);
+      rep.conteo = c; rep.conteoClave = clave;
+    } catch (e) {
+      rep.conteo = estimacionLocal(r, placas); rep.conteoClave = clave;   // sin conteo: se queda el aproximado
+    }
+    if ($('#dlg-reporte').open) pintarEstimacion();
+  }, 400);
+}
+
+function progreso(texto, fraccion) {
+  const caja = $('#rep-progreso');
+  caja.hidden = false;
+  caja.classList.toggle('indeterminado', fraccion === null);
+  $('.rep-barra span', caja).style.width = fraccion === null ? '' : `${Math.round(Math.min(1, fraccion) * 100)}%`;
+  $('#rep-progreso-txt').textContent = texto;
+}
+function mensajeReporte(texto, nivel) {
+  const el = $('#rep-error');
+  el.textContent = texto; el.dataset.nivel = nivel; el.hidden = !texto;
+}
+
+/* ---------- Descarga de datos (por páginas de 1000, con reintentos) ---------- */
+async function consultarConReintento(ruta) {
+  for (let intento = 1; ; intento++) {
+    if (rep.cancelar) throw new Error('cancelado');
+    try { return await srv(ruta); }
+    catch (e) {
+      if (intento >= 3) throw e;
+      await new Promise(ok => setTimeout(ok, 1500 * intento));
+    }
+  }
+}
+async function descargarTodo(tabla, campos, filtro, r, alPaso) {
+  const a = encodeURIComponent(new Date(r.desde).toISOString()), b = encodeURIComponent(new Date(r.hasta).toISOString());
+  const filas = [];
+  let ultimo = 0;
+  for (;;) {
+    const lote = await consultarConReintento(`${tabla}?select=${campos}${filtro}&recibido=gte.${a}&recibido=lt.${b}&id=gt.${ultimo}&order=id.asc&limit=${REPORTE.pagina}`);
+    if (!lote.length) break;   // se sigue hasta una página vacía (funciona con cualquier límite del servidor)
+    filas.push(...lote);
+    ultimo = lote[lote.length - 1].id;
+    alPaso(filas.length);
+  }
+  return filas;
+}
+
+async function obtenerLecturas(r, placas, esperado) {
+  if (!SRV) return lecturasSimuladas(r, placas);
+  const filas = await descargarTodo('lecturas', 'id,recibido,dispositivo,datos', `&dispositivo=in.(${placas.join(',')})`, r,
+    n => progreso(`Descargando lecturas: ${fmtNum(n)} de ${fmtNum(Math.max(n, esperado))}`, esperado ? n / Math.max(n, esperado) : null));
+  return filas.map(f => ({ t: Date.parse(f.recibido), d: f.dispositivo, datos: f.datos || {} })).sort((x, y) => x.t - y.t);
+}
+async function obtenerEventos(r) {
+  if (!SRV) return eventos.filter(e => e.tipo !== 'lectura' && e.t >= r.desde && e.t < r.hasta).map(e => ({ ...e, disp: e.sensor }));
+  const filas = await descargarTodo('eventos', 'id,recibido,dispositivo,tipo,mensaje', '', r,
+    n => progreso(`Descargando alertas y conexiones: ${fmtNum(n)}`, null));
+  return filas.map(f => ({ ...convertirEvento(f), disp: f.dispositivo })).sort((x, y) => x.t - y.t);
+}
+
+/* Modo simulado: lecturas inventadas (1 por minuto) para poder probar el reporte sin placas */
+function lecturasSimuladas(r, placas) {
+  const filas = [];
+  for (let t = Math.ceil(r.desde / 60000) * 60000; t < r.hasta; t += 60000) {
+    const h = t / 3600000;
+    for (const d of placas) {
+      let datos;
+      if (d === 'temperatura') datos = { temp: +(29.5 + 3.2 * Math.sin(h / 24 * 2 * Math.PI) + 0.5 * Math.sin(h * 1.7)).toFixed(2) };
+      else if (d === 'presion') {
+        const psi = Math.max(0, 0.8 + 0.7 * Math.sin(h / 9) + 0.2 * Math.sin(h * 3.1));
+        datos = { psi: +psi.toFixed(2), kpa: +(psi * 6.895).toFixed(2), v: +(0.49 + psi / 3.067).toFixed(3) };
+      } else {
+        const fuga = Math.floor(h) % 53 === 0;
+        const l = [1190 + 40 * Math.sin(h), 1235 + 40 * Math.cos(h * 1.3) + (fuga ? 1300 : 0)].map(Math.round);
+        datos = { fuga: fuga ? 1 : 0, lectura: l[1], sensores: [0, fuga ? 1 : 0], lecturas: l };
+      }
+      filas.push({ t, d, datos });
+    }
+  }
+  return filas;
+}
+
+/* Lecturas crudas -> series limpias por sensor */
+function prepararSeries(lect) {
+  const s = { temperatura: [], presion: [], gas: [] };
+  const cT = campoDe('temperatura'), cP = campoDe('presion');
+  for (const f of lect) {
+    const d = f.datos || {};
+    if (f.d === 'temperatura') {
+      const v = numOnull(d[cT]);
+      if (v !== null) s.temperatura.push({ t: f.t, v });
+    } else if (f.d === 'presion') {
+      const v = numOnull(d[cP]);
+      if (v !== null) s.presion.push({ t: f.t, v, kpa: numOnull(d.kpa), volt: numOnull(d.v) });
+    } else if (f.d === 'gas') {
+      const sen = Array.isArray(d.sensores) ? ajustarGas(d.sensores) : ('fuga' in d ? [d.fuga] : []);
+      const lec = Array.isArray(d.lecturas) ? ajustarGas(d.lecturas) : ('lectura' in d ? [d.lectura] : []);
+      if (!sen.length && !lec.length) continue;
+      s.gas.push({ t: f.t, fugas: sen.map(x => Boolean(Number(x))), lects: lec.map(numOnull) });
+    }
+  }
+  return s;
+}
+
+/* Promedios por periodo, alineados a la hora local (15 min, hora o día desde la medianoche) */
+function inicioCubeta(t, seg) {
+  const d0 = inicioDia(t);
+  if (seg >= 86400) return d0;
+  const ms = seg * 1000;
+  return d0 + Math.floor((t - d0) / ms) * ms;
+}
+function agrupar(lista, seg, clave) {
+  const m = new Map();
+  for (const x of lista) {
+    const k = clave(x.t, seg);
+    let c = m.get(k);
+    if (!c) { c = { t: k, items: [] }; m.set(k, c); }
+    c.items.push(x);
+  }
+  return [...m.values()].sort((a, b) => a.t - b.t);
+}
+function estadistica(valores) {
+  const v = valores.filter(x => x !== null && Number.isFinite(x));
+  if (!v.length) return null;
+  let min = Infinity, max = -Infinity, suma = 0;
+  for (const x of v) { if (x < min) min = x; if (x > max) max = x; suma += x; }
+  return { n: v.length, min, max, prom: suma / v.length };
+}
+const peorClasificacion = (p, ...vals) => vals.map(v => clasificar(p, v)).reduce((a, b) => (RANGO[b.nivel] > RANGO[a.nivel] ? b : a));
+const redondear = (x, dec) => (x === null || x === undefined ? null : Number(x.toFixed(dec)));
+
+/* ---------- Armado del libro de Excel ---------- */
+const XL = {   // colores del archivo (siempre los del modo claro, para imprimir bien)
+  azul: 'FF2447C4', azulSuave: 'FFE3E9F8', tinta: 'FF14213F', suave: 'FF4A5673', linea: 'FFC5CED4',
+  rojo: 'FFA82016', rojoSuave: 'FFFBE1DD', ambar: 'FF7A5200', ambarSuave: 'FFFBF0D2', verde: 'FF17643F', verdeSuave: 'FFE2F2E9'
+};
+const relleno = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+// Excel no guarda zona horaria: se escribe la hora local tal cual se ve en la página
+const fechaExcel = t => new Date(t - new Date(t).getTimezoneOffset() * 60000);
+const colLetra = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+function estiloEncabezado(fila) {
+  fila.height = 32;
+  fila.eachCell(c => {
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = relleno(XL.azul);
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = { bottom: { style: 'thin', color: { argb: XL.tinta } } };
+  });
+}
+/* Colorea los estados (Crítico / Alerta / Fuga detectada) sin tocar celda por celda */
+function colorearEstados(ws, col, filas) {
+  if (filas < 1) return;
+  const ref = `${colLetra(col)}2:${colLetra(col)}${filas + 1}`;
+  const regla = (texto, fondo, letra, prioridad) => ({ type: 'containsText', operator: 'containsText', text: texto, priority: prioridad,
+    style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: fondo } }, font: { color: { argb: letra }, bold: true } } });
+  ws.addConditionalFormatting({ ref, rules: [
+    regla('Crítico', XL.rojoSuave, XL.rojo, 1), regla('detectada', XL.rojoSuave, XL.rojo, 2), regla('Alerta', XL.ambarSuave, XL.ambar, 3)
+  ] });
+}
+/* Pestaña de tabla: encabezado azul fijo, filtros y formato por columna */
+function hojaTabla(libro, nombre, columnas, filas) {
+  const ws = libro.addWorksheet(nombre, { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = columnas.map(c => ({ header: c.t, width: c.w || 14, style: c.f ? { numFmt: c.f } : {} }));
+  estiloEncabezado(ws.getRow(1));
+  if (filas.length) {
+    ws.addRows(filas);
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnas.length } };
+    columnas.forEach((c, i) => { if (c.estado) colorearEstados(ws, i + 1, filas.length); });
+  } else {
+    ws.addRow(['Sin datos en este periodo']);
+    ws.getCell('A2').font = { italic: true, color: { argb: XL.suave } };
+  }
+  return ws;
+}
+
+const F_FECHA = 'dd/mm/yyyy hh:mm:ss', F_FECHA_HM = 'dd/mm/yyyy hh:mm', F_DIA = 'dd/mm/yyyy';
+const formatoInicio = seg => (seg >= 86400 ? F_DIA : F_FECHA_HM);
+const formatoDec = dec => (dec ? '0.' + '0'.repeat(dec) : '0');
+
+function hojaNumerica(libro, nombre, p, serie, detalle, extras) {
+  const fd = formatoDec(p.dec), u = p.unidad;
+  if (!detalle) {
+    const cols = [{ t: 'Fecha y hora', w: 20, f: F_FECHA }, { t: `${p.corto} (${u})`, w: 15, f: fd }];
+    (extras || []).forEach(e => cols.push({ t: e.t, w: 15, f: e.f }));
+    cols.push({ t: 'Estado', w: 22, estado: true });
+    const filas = serie.map(x => [fechaExcel(x.t), redondear(x.v, p.dec + 1), ...(extras || []).map(e => e.v(x)), clasificar(p, x.v).etiqueta]);
+    return hojaTabla(libro, nombre, cols, filas);
+  }
+  const cols = [{ t: 'Inicio del periodo', w: 20, f: formatoInicio(detalle) }, { t: `Promedio (${u})`, w: 14, f: fd },
+    { t: `Mínimo (${u})`, w: 13, f: fd }, { t: `Máximo (${u})`, w: 13, f: fd }, { t: 'Lecturas', w: 11, f: '#,##0' },
+    { t: 'Estado del promedio', w: 22, estado: true }, { t: 'Peor estado en el periodo', w: 24, estado: true }];
+  const filas = agrupar(serie, detalle, inicioCubeta).map(c => {
+    const e = estadistica(c.items.map(x => x.v));
+    return [fechaExcel(c.t), redondear(e.prom, p.dec + 1), e.min, e.max, e.n, clasificar(p, e.prom).etiqueta, peorClasificacion(p, e.prom, e.min, e.max).etiqueta];
+  });
+  return hojaTabla(libro, nombre, cols, filas);
+}
+
+function hojaGas(libro, serie, detalle) {
+  const n = numGas(), nombres = Array.from({ length: n }, (_, i) => nombreGas(i));
+  if (!detalle) {
+    const cols = [{ t: 'Fecha y hora', w: 20, f: F_FECHA }];
+    nombres.forEach(nm => { cols.push({ t: `${nm}: lectura`, w: 16, f: '0' }); cols.push({ t: `${nm}: estado`, w: 16, estado: true }); });
+    cols.push({ t: '¿Alguna fuga?', w: 13 });
+    const filas = serie.map(x => {
+      const fila = [fechaExcel(x.t)];
+      nombres.forEach((_, i) => { fila.push(x.lects[i] ?? null); fila.push(x.fugas[i] === undefined ? null : (x.fugas[i] ? 'Fuga detectada' : 'Sin fuga')); });
+      fila.push(x.fugas.some(Boolean) ? 'Sí' : 'No');
+      return fila;
+    });
+    return hojaTabla(libro, 'Gas', cols, filas);
+  }
+  const cols = [{ t: 'Inicio del periodo', w: 20, f: formatoInicio(detalle) }];
+  nombres.forEach(nm => {
+    cols.push({ t: `${nm}: lectura promedio`, w: 17, f: '0' }, { t: `${nm}: lectura máxima`, w: 16, f: '0' }, { t: `${nm}: lecturas con fuga`, w: 17, f: '#,##0' });
+  });
+  cols.push({ t: 'Lecturas', w: 11, f: '#,##0' });
+  const filas = agrupar(serie, detalle, inicioCubeta).map(c => {
+    const fila = [fechaExcel(c.t)];
+    nombres.forEach((_, i) => {
+      const e = estadistica(c.items.map(x => (x.lects[i] === undefined ? null : x.lects[i])));
+      fila.push(e ? Math.round(e.prom) : null, e ? e.max : null, c.items.filter(x => x.fugas[i]).length);
+    });
+    fila.push(c.items.length);
+    return fila;
+  });
+  return hojaTabla(libro, 'Gas', cols, filas);
+}
+
+const TIPO_EV = { alerta: 'Alerta', normal: 'Regreso a normal', conexion: 'Conexión', sistema: 'Sistema', revision: 'Revisión' };
+const NIVEL_EV = { critico: 'Crítico', alerta: 'Alerta', ok: 'Normal', info: 'Información', sindato: 'Sin dato' };
+function hojaEventos(libro, evs) {
+  const placa = d => (dispDe(d) ? dispNombre(d) : (d === 'sistema' ? 'Esta página' : (d || '—')));
+  return hojaTabla(libro, 'Alertas y conexiones', [
+    { t: 'Fecha y hora', w: 20, f: F_FECHA }, { t: 'Placa', w: 28 }, { t: 'Tipo', w: 17 }, { t: 'Nivel', w: 13, estado: true }, { t: 'Mensaje', w: 70 }
+  ], evs.map(e => [fechaExcel(e.t), placa(e.disp), TIPO_EV[e.tipo] || e.tipo, NIVEL_EV[e.nivel] || e.nivel, e.texto]));
+}
+function hojaRevisiones(libro, revs) {
+  const cols = [{ t: '#', w: 6 }, { t: 'Fecha y hora', w: 20, f: F_FECHA }, { t: 'Tipo', w: 30 }, { t: 'Responsable', w: 30 }, { t: 'Puntos cumplidos', w: 12 }];
+  CHECKLIST.forEach(t => cols.push({ t, w: 22 }));
+  cols.push({ t: 'Fotos', w: 8, f: '0' });
+  const filas = revs.map(r => {
+    const ok = r.items.filter(x => x.ok).length;
+    const marcas = CHECKLIST.map((t, i) => { const it = r.items.find(x => x.texto === t) || r.items[i]; return !it || it.ok === null ? '?' : (it.ok ? 'Sí' : 'No'); });
+    return [r.n, fechaExcel(r.t), TIPOS_REVISION[r.tipo] || r.tipo, r.responsable, `${ok} de ${r.items.length}`, ...marcas, (r.fotos || []).length];
+  });
+  return hojaTabla(libro, 'Revisiones', cols, filas);
+}
+
+/* Pestaña "Resumen": datos del reporte, estadística del periodo y tabla por día */
+function hojaResumen(libro, ctx) {
+  const { r, datos, detalle, series, evs, revs } = ctx;
+  const ws = libro.addWorksheet('Resumen', { views: [{ showGridLines: false }] });
+  ws.columns = [{ width: 30 }, ...Array.from({ length: 11 }, () => ({ width: 14 }))];
+  let fila = 1;
+  const titulo = (texto, tam = 13) => {
+    const c = ws.getCell(fila, 1); c.value = texto; c.font = { bold: true, size: tam, color: { argb: XL.azul } };
+    fila++;
+  };
+  const dato = (etq, val, fmt) => {
+    ws.getCell(fila, 1).value = etq; ws.getCell(fila, 1).font = { color: { argb: XL.suave } };
+    const c = ws.getCell(fila, 2); c.value = val; if (fmt) c.numFmt = fmt; c.font = { bold: true, color: { argb: XL.tinta } };
+    c.alignment = { horizontal: 'left' };
+    fila++;
+  };
+  const tabla = (encabezados, filas, formatos) => {
+    const cab = ws.getRow(fila);
+    encabezados.forEach((t, i) => { cab.getCell(i + 1).value = t; });
+    cab.height = 30;
+    cab.eachCell(c => { c.font = { bold: true, color: { argb: XL.tinta } }; c.fill = relleno(XL.azulSuave); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = { bottom: { style: 'thin', color: { argb: XL.azul } } }; });
+    fila++;
+    filas.forEach(f => {
+      const row = ws.getRow(fila);
+      f.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v; if (formatos && formatos[i]) c.numFmt = formatos[i]; c.border = { bottom: { style: 'hair', color: { argb: XL.linea } } }; });
+      fila++;
+    });
+    fila++;
+  };
+
+  titulo('Reporte del biodigestor · MetaBiol', 18);
+  ws.getRow(1).height = 26;
+  dato('Desde', fechaExcel(r.desde), F_FECHA_HM);
+  dato('Hasta', fechaExcel(r.hasta), F_FECHA_HM);
+  dato('Contenido', datos.map(d => ({ temperatura: 'temperatura', presion: 'presión', gas: 'sensores de gas', eventos: 'alertas y conexiones', revisiones: 'revisiones de seguridad' }[d])).join(', '));
+  dato('Detalle de las pestañas de sensores', DETALLES[detalle]);
+  dato('Generado', fechaExcel(Date.now()), F_FECHA_HM);
+  dato('Generado por', responsable());
+  fila++;
+
+  const PT = PARAMETROS.find(p => p.id === 'temperatura'), PP = PARAMETROS.find(p => p.id === 'presion');
+  const numericos = [['temperatura', PT, series.temperatura], ['presion', PP, series.presion]].filter(x => datos.includes(x[0]));
+  if (numericos.length) {
+    titulo('Lecturas del periodo');
+    tabla(['Sensor', 'Lecturas', 'Mínimo', 'Máximo', 'Promedio', '% normal', '% alerta', '% crítico', 'Primera lectura', 'Última lectura'],
+      numericos.map(([, p, s]) => {
+        const e = estadistica(s.map(x => x.v));
+        if (!e) return [`${p.nombre} (${p.unidad})`, 0, null, null, null, null, null, null, null, null];
+        const cuenta = { ok: 0, alerta: 0, critico: 0 };
+        s.forEach(x => { cuenta[clasificar(p, x.v).nivel]++; });
+        return [`${p.nombre} (${p.unidad})`, e.n, e.min, e.max, redondear(e.prom, p.dec + 1), cuenta.ok / e.n, cuenta.alerta / e.n, cuenta.critico / e.n, fechaExcel(s[0].t), fechaExcel(s[s.length - 1].t)];
+      }), [null, '#,##0', '0.00', '0.00', '0.00', '0.0%', '0.0%', '0.0%', F_FECHA_HM, F_FECHA_HM]);
+  }
+  if (datos.includes('gas')) {
+    titulo('Sensores de gas');
+    const n = numGas(), s = series.gas;
+    tabla(['Sensor', 'Lecturas', 'Lectura mínima', 'Lectura máxima', 'Lectura promedio', 'Lecturas con fuga', '% con fuga'],
+      Array.from({ length: n }, (_, i) => {
+        const e = estadistica(s.map(x => (x.lects[i] === undefined ? null : x.lects[i])));
+        const con = s.filter(x => x.fugas[i] !== undefined), fugas = con.filter(x => x.fugas[i]).length;
+        return [nombreGas(i), con.length, e ? e.min : null, e ? e.max : null, e ? Math.round(e.prom) : null, fugas, con.length ? fugas / con.length : null];
+      }), [null, '#,##0', '0', '0', '0', '#,##0', '0.0%']);
+  }
+  if (datos.includes('eventos')) {
+    titulo('Alertas y conexiones');
+    const cuenta = f => evs.filter(f).length;
+    tabla(['Tipo de evento', 'Cantidad'], [
+      ['Alertas críticas', cuenta(e => e.tipo === 'alerta' && e.nivel === 'critico')],
+      ['Alertas', cuenta(e => e.tipo === 'alerta' && e.nivel === 'alerta')],
+      ['Regresos a normal', cuenta(e => e.tipo === 'normal')],
+      ['Desconexiones de placas', cuenta(e => e.tipo === 'conexion' && e.nivel === 'alerta')],
+      ['Reconexiones de placas', cuenta(e => e.tipo === 'conexion' && e.nivel === 'ok')]
+    ], [null, '#,##0']);
+  }
+  if (datos.includes('revisiones')) {
+    titulo('Revisiones de seguridad');
+    tabla(['Tipo', 'Cantidad', 'Última'], Object.keys(TIPOS_REVISION).map(k => {
+      const de = revs.filter(x => x.tipo === k), ult = de[de.length - 1];
+      return [TIPOS_REVISION[k], de.length, ult ? fechaExcel(ult.t) : 'Ninguna'];
+    }), [null, '#,##0', F_FECHA_HM]);
+  }
+
+  // Resumen por día (hora local)
+  const diasSet = new Set();
+  const porDia = lista => { const m = new Map(); lista.forEach(x => { const d = inicioDia(x.t); diasSet.add(d); if (!m.has(d)) m.set(d, []); m.get(d).push(x); }); return m; };
+  const dT = datos.includes('temperatura') ? porDia(series.temperatura) : null;
+  const dP = datos.includes('presion') ? porDia(series.presion) : null;
+  const dG = datos.includes('gas') ? porDia(series.gas) : null;
+  const dE = datos.includes('eventos') ? porDia(evs) : null;
+  if (diasSet.size) {
+    titulo('Resumen por día');
+    const enc = ['Día'], fmts = [F_DIA];
+    if (dT) { enc.push('Temp. promedio (°C)', 'Temp. mínima (°C)', 'Temp. máxima (°C)'); fmts.push('0.0', '0.0', '0.0'); }
+    if (dP) { enc.push('Presión promedio (PSI)', 'Presión mínima (PSI)', 'Presión máxima (PSI)'); fmts.push('0.00', '0.00', '0.00'); }
+    if (dG) { enc.push('Lecturas de gas con fuga'); fmts.push('#,##0'); }
+    if (dE) { enc.push('Alertas críticas', 'Alertas', 'Desconexiones'); fmts.push('#,##0', '#,##0', '#,##0'); }
+    const filas = [...diasSet].sort((a, b) => a - b).map(d => {
+      const f = [fechaExcel(d)];
+      const est = (m, dec) => { const e = m.has(d) ? estadistica(m.get(d).map(x => x.v)) : null; return e ? [redondear(e.prom, dec), e.min, e.max] : [null, null, null]; };
+      if (dT) f.push(...est(dT, 2));
+      if (dP) f.push(...est(dP, 3));
+      if (dG) f.push((dG.get(d) || []).filter(x => x.fugas.some(Boolean)).length);
+      if (dE) { const l = dE.get(d) || []; f.push(l.filter(e => e.tipo === 'alerta' && e.nivel === 'critico').length, l.filter(e => e.tipo === 'alerta' && e.nivel === 'alerta').length, l.filter(e => e.tipo === 'conexion' && e.nivel === 'alerta').length); }
+      return f;
+    });
+    tabla(enc, filas, fmts);
+  }
+  const nota = ws.getCell(fila, 1);
+  nota.value = 'Las lecturas se guardan aproximadamente una vez por minuto por placa. Fechas y horas en la hora local del dispositivo que generó el reporte.';
+  nota.font = { italic: true, color: { argb: XL.suave } };
+  return ws;
+}
+
+function armarLibro(ctx) {
+  const libro = new window.ExcelJS.Workbook();
+  libro.creator = 'MetaBiol';
+  libro.created = new Date();
+  const { datos, detalle, series, evs, revs, conResumen } = ctx;
+  if (conResumen) hojaResumen(libro, ctx);
+  const PT = PARAMETROS.find(p => p.id === 'temperatura'), PP = PARAMETROS.find(p => p.id === 'presion');
+  if (datos.includes('temperatura')) hojaNumerica(libro, 'Temperatura', PT, series.temperatura, detalle);
+  if (datos.includes('presion')) hojaNumerica(libro, 'Presión', PP, series.presion, detalle, [
+    { t: 'Presión (kPa)', f: '0.00', v: x => x.kpa }, { t: 'Voltaje del sensor (V)', f: '0.000', v: x => x.volt }
+  ]);
+  if (datos.includes('gas')) hojaGas(libro, series.gas, detalle);
+  if (datos.includes('eventos')) hojaEventos(libro, evs);
+  if (datos.includes('revisiones')) hojaRevisiones(libro, revs);
+  return libro;
+}
+
+function guardarArchivo(buffer, nombre) {
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function ocupadoReporte(si) {
+  rep.ocupado = si;
+  $('#rep-descargar').disabled = si;
+  $('#rep-descargar').textContent = si ? 'Generando…' : 'Descargar Excel';
+  $('#rep-cancelar').textContent = si ? 'Detener' : 'Cerrar';
+  $('#form-reporte').querySelectorAll('fieldset').forEach(f => { f.disabled = si; });
+}
+
+async function generarReporte(e) {
+  e.preventDefault();
+  if (rep.ocupado) return;
+  const r = rangoReporte(), datos = datosElegidos(), detalle = Number($('#rep-detalle').value), conResumen = $('#rep-resumen').checked;
+  if (r.error || !datos.length) { pintarEstimacion(); return; }
+  const placas = datos.filter(d => PLACAS_LECTURA.includes(d));
+  const clave = `${Math.floor(r.desde / 60000)}|${Math.floor(r.hasta / 60000)}|${placas.join(',')}`;
+  const porPlaca = rep.conteo && rep.conteoClave === clave ? rep.conteo : estimacionLocal(r, placas);
+  const esperado = placas.reduce((s, p) => s + porPlaca[p], 0);
+  const nombre = `MetaBiol_reporte_${fechaInput(r.desde)}_a_${fechaInput(r.hasta - 1)}.xlsx`;
+  mensajeReporte('', 'ok');
+  ocupadoReporte(true);
+  rep.cancelar = false;
+
+  /* Chrome y Edge de computadora: ventana de "Guardar como" y el archivo se escribe directo,
+     sin el enlace temporal "blob:" que algunas extensiones (Browser Guard) marcan como sospechoso.
+     Tiene que abrirse justo después del clic, por eso va antes de descargar los datos.
+     En Brave, Firefox y celulares no existe: se usa la descarga normal. */
+  let destino = null, escrito = false;
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      destino = await window.showSaveFilePicker({ suggestedName: nombre, types: [{ description: 'Libro de Excel',
+        accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] });
+    } catch (err) {
+      if (err && err.name === 'AbortError') { ocupadoReporte(false); return; }   // cerró "Guardar como"
+      destino = null;                                                              // otro problema: descarga normal
+    }
+  }
+  try {
+    progreso('Preparando…', null);
+    const libreria = cargarScript(URL_EXCELJS);
+    libreria.catch(() => {});
+    const lect = placas.length ? await obtenerLecturas(r, placas, esperado) : [];
+    const evs = datos.includes('eventos') ? await obtenerEventos(r) : [];
+    let revs = [];
+    if (datos.includes('revisiones')) {
+      if (SRV) await cargarRevisiones();
+      revs = revisiones.filter(x => x.t >= r.desde && x.t < r.hasta).sort((a, b) => a.t - b.t);
+    }
+    if (rep.cancelar) throw new Error('cancelado');
+    progreso('Cargando la herramienta de Excel…', null);
+    try { await libreria; } catch (err) { throw new Error('No se pudo cargar la herramienta de Excel. Revisa tu internet e inténtalo de nuevo.'); }
+    progreso(`Armando el archivo de Excel (${fmtNum(lect.length)} lecturas)…`, null);
+    await new Promise(ok => setTimeout(ok, 50));   // deja que se pinte el mensaje antes del trabajo pesado
+    const series = prepararSeries(lect);
+    const libro = armarLibro({ r, datos, detalle, conResumen, series, evs, revs });
+    const buffer = await libro.xlsx.writeBuffer();
+    if (rep.cancelar) throw new Error('cancelado');
+    const tam = `${(buffer.byteLength / 1e6).toFixed(buffer.byteLength < 1e6 ? 2 : 1)} MB`;
+    if (destino) {
+      progreso('Guardando el archivo…', null);
+      const salida = await destino.createWritable();
+      await salida.write(buffer);
+      await salida.close();
+      escrito = true;
+      $('#rep-progreso').hidden = true;
+      mensajeReporte(`Listo: se guardó «${destino.name}» (${tam}).`, 'ok');
+    } else {
+      guardarArchivo(buffer, nombre);
+      $('#rep-progreso').hidden = true;
+      mensajeReporte(`Listo: se descargó «${nombre}» (${tam}).`, 'ok');
+    }
+  } catch (err) {
+    $('#rep-progreso').hidden = true;
+    // Si se eligió dónde guardar pero no se terminó, se borra el archivo vacío que crea el navegador
+    if (destino && !escrito && typeof destino.remove === 'function') { try { await destino.remove(); } catch (e) { /* no se pudo, queda vacío */ } }
+    if (err.message === 'cancelado') mensajeReporte('Se detuvo la descarga del reporte.', 'alerta');
+    else if (err.message.startsWith('No se pudo')) mensajeReporte(err.message, 'critico');
+    else { console.warn('Reporte:', err); mensajeReporte('No se pudo generar el reporte. Revisa tu internet e inténtalo de nuevo.', 'critico'); }
+  } finally {
+    ocupadoReporte(false);
+    pintarEstimacion();
+  }
+}
+
+function elegirRapido(dias) {
+  rep.dias = dias;
+  const ahora = Date.now();
+  $('#rep-desde').value = fechaInput(ahora - dias * DIA);
+  $('#rep-hasta').value = fechaInput(ahora);
+  $('#rep-rapidos').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.dias) === dias)));
+}
+
+function construirReporte() {
+  const dlg = $('#dlg-reporte');
+  $('#btn-reporte').addEventListener('click', () => {
+    const hoyTxt = fechaInput(Date.now());
+    $('#rep-desde').max = hoyTxt; $('#rep-hasta').max = hoyTxt;
+    if (rep.dias) elegirRapido(rep.dias);
+    if (!rep.ocupado) { $('#rep-progreso').hidden = true; mensajeReporte('', 'ok'); }
+    pintarEstimacion();
+    dlg.showModal();
+    cargarScript(URL_EXCELJS).catch(() => {});   // se adelanta la descarga de la librería
+  });
+  $('#rep-rapidos').addEventListener('click', e => {
+    const b = e.target.closest('[data-dias]');
+    if (!b) return;
+    elegirRapido(Number(b.dataset.dias));
+    pintarEstimacion();
+  });
+  ['#rep-desde', '#rep-hasta'].forEach(s => $(s).addEventListener('change', () => {
+    rep.dias = 0;
+    $('#rep-rapidos').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    pintarEstimacion();
+  }));
+  $('#form-reporte').addEventListener('change', e => { if (e.target.matches('[name="rep-datos"], #rep-detalle')) pintarEstimacion(); });
+  $('#form-reporte').addEventListener('submit', generarReporte);
+  const cerrar = () => { if (rep.ocupado) rep.cancelar = true; else dlg.close(); };
+  $('#rep-cancelar').addEventListener('click', cerrar);
+  $('#rep-cerrar').addEventListener('click', () => { if (rep.ocupado) rep.cancelar = true; dlg.close(); });
+  dlg.addEventListener('click', e => { if (e.target === dlg && !rep.ocupado) dlg.close(); });
+  dlg.addEventListener('cancel', e => { if (rep.ocupado) { e.preventDefault(); rep.cancelar = true; } });
+}
+
+/* ==================================================================
    13. ADAPTADORES DE DATOS
    ================================================================== */
 
@@ -1874,14 +2900,58 @@ function adaptadorMqtt() {
 const ADAPTADORES = { simulado: adaptadorSimulado, mqtt: adaptadorMqtt };
 
 /* ==================================================================
+   13b. VISTAS (En vivo, Tendencia, Bitácora, Seguridad)
+   Se cambian con el menú de arriba (computadora) o la barra de abajo (celular).
+   La dirección guarda la vista (#tendencia), así el botón "atrás" funciona.
+   ================================================================== */
+const VISTAS = ['vivo', 'tendencia', 'bitacora', 'seguridad'];
+let vistaActual = null;
+function mostrarVista(v, animar = true) {
+  if (!VISTAS.includes(v)) v = 'vivo';
+  if (v === vistaActual) return;
+  vistaActual = v;
+  VISTAS.forEach(x => { $('#vista-' + x).hidden = x !== v; });
+  document.querySelectorAll('[data-vista]').forEach(a => {
+    if (a.dataset.vista === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (v === 'tendencia') { statsPrevio = ''; dibujarGrafica(); }
+  if (animar) { window.scrollTo(0, 0); animarEntrada(v); }
+}
+const vistaDeDireccion = () => decodeURIComponent(location.hash.slice(1));
+function irA(v) {
+  if (location.hash === '#' + v) mostrarVista(v);
+  else location.hash = v;
+}
+function iniciarVistas() {
+  window.addEventListener('hashchange', () => mostrarVista(vistaDeDireccion()));
+  mostrarVista(vistaDeDireccion(), false);
+}
+
+function iniciarCuenta() {
+  const b = $('#btn-cuenta'), m = $('#menu-cuenta');
+  const cerrar = () => { m.hidden = true; b.setAttribute('aria-expanded', 'false'); };
+  b.addEventListener('click', () => {
+    const abrir = m.hidden;
+    m.hidden = !abrir;
+    b.setAttribute('aria-expanded', String(abrir));
+  });
+  document.addEventListener('click', e => { if (!m.hidden && !e.composedPath().includes($('#sesion'))) cerrar(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { cerrar(); b.focus(); } });
+  m.addEventListener('click', e => { if (e.target.closest('button')) cerrar(); });
+}
+
+/* ==================================================================
    14. ARRANQUE
    ================================================================== */
 function iniciar() {
+  iniciarVistas();
+  iniciarCuenta();
   construirTags();
   construirFilas();
   construirControlesGrafica();
   construirBitacora();
   construirChecklist();
+  construirReporte();
   seleccionar(seleccion);
 
   $('#aviso-cab').addEventListener('click', () => {
@@ -1939,7 +3009,10 @@ function nombreUsuario() {
 // Lo que queda escrito en cada revisión: "Ana López (Mantenimiento)"
 const responsable = () => (usuarioActual ? `${nombreUsuario()} (${nombreCuenta()})` : 'Modo simulado');
 function pintarSesion() {
-  $('#usuario-nombre').textContent = `${nombreUsuario()} · cuenta ${nombreCuenta()}`;
+  $('#usuario-nombre').textContent = nombreUsuario();
+  $('#usuario-cuenta').textContent = `Cuenta ${nombreCuenta()}`;
+  $('#btn-cuenta').setAttribute('aria-label', `Cuenta: ${nombreUsuario()}, ${nombreCuenta()}`);
+  $('#btn-cuenta').title = `${nombreUsuario()} · ${nombreCuenta()}`;
   $('#rev-resp').textContent = responsable();
 }
 
@@ -2016,14 +3089,17 @@ async function entrar(usuario) {
   $('#app').hidden = false;
   if (!iniciado) { iniciado = true; iniciar(); }
   pintarSesion();
+  animarEntrada();
 }
 
 async function arrancar() {
+  iniciarTema();                  // botón de tema: en el acceso y dentro de la página
   if (CONFIG.modo !== 'mqtt') {   // modo simulado: sin login ni servidor
     $('#acceso').hidden = true;
     $('#app').hidden = false;
     $('#sesion').hidden = true;
     iniciar();
+    animarEntrada();
     return;
   }
   if (!window.supabase) {
